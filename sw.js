@@ -1,6 +1,6 @@
 /* UNIGAEA PWA service worker — scoped for GitHub Pages project repositories. */
 const CACHE_PREFIX = 'unigaea-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'v11';
+const CACHE_NAME = CACHE_PREFIX + 'v12';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './fiber.html'];
 
 self.addEventListener('install', event => {
@@ -23,6 +23,18 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
+  // ספריית סורק הברקוד (גרסה קבועה) – נשמרת בטלפון כדי שהסורק יעבוד גם בלי קליטה
+  if (url.href === 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js') {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const hit = await cache.match(request.url);
+      if (hit) return hit;
+      const res = await fetch(request.url, { mode: 'cors' });
+      if (res && res.ok) cache.put(request.url, res.clone());
+      return res;
+    })());
+    return;
+  }
   if (url.origin !== self.location.origin) return;
 
   // HTML navigation: prefer the latest page, but fall back to the cached app offline.

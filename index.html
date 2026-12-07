@@ -993,6 +993,16 @@ input::-webkit-date-and-time-value {
   transform: translate(-50%, 0);
 }
 
+/* סורק ברקוד */
+.scan-row { display: flex; gap: 8px; align-items: stretch; }
+.scan-row > input { flex: 1; min-width: 0; }
+.scan-btn { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; min-height: 48px; border: 0; border-radius: 14px; background: var(--ac); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.scan-ov { position: fixed; inset: 0; z-index: 140; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; gap: 14px; }
+.scan-ov video, .scan-ov #scan-lib { width: 100%; max-width: 520px; max-height: 60dvh; border-radius: 16px; object-fit: cover; background: #111; }
+.scan-ov .scan-frame { position: relative; width: 100%; max-width: 520px; }
+.scan-ov .scan-frame::after { content: ''; position: absolute; left: 10%; right: 10%; top: 38%; bottom: 38%; border: 3px solid #3ddc84; border-radius: 10px; pointer-events: none; }
+.scan-ov .scan-hint { color: #fff; font-size: 18px; font-weight: 700; text-align: center; }
+.scan-ov .btn { max-width: 520px; }
 .lightbox {
   position: fixed;
   inset: 0;
@@ -1465,7 +1475,7 @@ function billQty(d) {
 }
 /* ==/SHARED:rules== */
 const R = () => CO_RULES[S.co] || CO_BASE;               // החוקים של החברה שנבחרה (לפני בחירה – BASE)
-const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), get opt() { return !R().cabNumRequired; }, get dash() { return R().cabNumDash && S.wk !== 'תחזוקה'; }, get pLet() { return R().cabNumP; }, get ph() { return this.dash ? 'ספרות, האות P ומקף (-)' : this.pLet ? 'ספרות והאות P' : ''; } });
+const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), scan: true, get opt() { return !R().cabNumRequired; }, get dash() { return R().cabNumDash && S.wk !== 'תחזוקה'; }, get pLet() { return R().cabNumP; }, get ph() { return this.dash ? 'ספרות, האות P ומקף (-)' : this.pLet ? 'ספרות והאות P' : ''; } });
 // תמונות חובה בהפעלה – בכל מקום שבו יש הפעלה. לכל קטגוריה לפחות תמונה אחת, וניתן להוסיף עוד
 const ACT6 = ['בדיקת עוצמות בצב״ד', 'סיום הפעלה מהצב״ד', 'מד אור עם דמוקס', 'ארון פתוח', 'ארון סגור עם מדבקה', 'צילום ארון מרחוק'];
 // בלי הפעלה: שתי תמונות חובה נוספות
@@ -1759,6 +1769,73 @@ function suggestBox(ip, x, o, fv) {
 const vis = (x, o) => !x.show || x.show(o);
 
 let ct;
+/* ===== סורק ברקוד למספר ארונית =====
+   אנדרואיד: סורק מובנה בדפדפן (עובד גם בלי קליטה). אייפון: ספריית סריקה שנטענת פעם אחת ונשמרת בטלפון.
+   אם הסריקה לא מצליחה – מקלידים את המספר כרגיל. הטכנאי תמיד רואה את המספר שנסרק ויכול לתקן. */
+const SCAN_LIB = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+let scanLibP = null;
+const loadScanLib = () => scanLibP || (scanLibP = new Promise((res, rej) => {
+  if (window.Html5Qrcode) return res();
+  const sc = document.createElement('script'); sc.src = SCAN_LIB; sc.onload = () => res(); sc.onerror = () => { scanLibP = null; rej(new Error('lib')); };
+  document.head.append(sc);
+}));
+async function nativeScanner() {
+  try {
+    if (!('BarcodeDetector' in window)) return null;
+    const want = ['code_128', 'code_39', 'ean_13', 'ean_8', 'itf', 'qr_code', 'data_matrix', 'codabar', 'upc_a'];
+    const have = await BarcodeDetector.getSupportedFormats();
+    const fm = want.filter(x => have.includes(x));
+    return fm.length ? new BarcodeDetector({ formats: fm }) : null;
+  } catch (e) { return null; }
+}
+async function scanCode() {
+  return new Promise(async resolve => {
+    let done = false, stream = null, timer = null, lib = null;
+    const hint = h('div', { cls: 'scan-hint' }, 'כוונו את המצלמה לברקוד שעל המדבקה');
+    const frame = h('div', { cls: 'scan-frame' });
+    const ov = h('div', { cls: 'scan-ov' }, frame, hint, h('button', { type: 'button', cls: 'btn sec', onclick: () => finish(null) }, 'ביטול'));
+    const finish = async v => {
+      if (done) return; done = true;
+      clearInterval(timer);
+      try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+      try { if (lib) { await lib.stop(); lib.clear(); } } catch (e) {}
+      ov.remove(); resolve(v);
+    };
+    document.body.append(ov);
+    const det = await nativeScanner();
+    try {
+      if (det) {
+        const v = h('video', { playsinline: '', muted: '', autoplay: '' }); v.muted = true; frame.append(v);
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (done) { stream.getTracks().forEach(t => t.stop()); return; }
+        v.srcObject = stream; await v.play();
+        timer = setInterval(async () => {
+          try { const r = await det.detect(v); if (r && r.length && r[0].rawValue) finish(r[0].rawValue); } catch (e) {}
+        }, 250);
+      } else {
+        await loadScanLib();
+        if (done) return;
+        frame.append(h('div', { id: 'scan-lib' }));
+        lib = new Html5Qrcode('scan-lib', { verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+        await lib.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, hh) => ({ width: Math.floor(w * 0.85), height: Math.max(60, Math.floor(hh * 0.3)) }) }, txt => finish(txt), () => {});
+      }
+    } catch (e) {
+      finish(null);
+      toast(e && e.message === 'lib' ? 'הסורק צריך קליטה בפעם הראשונה. אפשר להקליד את המספר' : 'לא ניתן לפתוח את המצלמה. אפשר להקליד את המספר');
+    }
+  });
+}
+async function scanInto(ip) {
+  const raw = await scanCode();
+  if (raw == null) return;
+  ip.value = String(raw).trim().toUpperCase();
+  if (ip.oninput) ip.oninput();
+  if (!ip.value) { toast('הברקוד לא מכיל מספר מתאים. נא להקליד את המספר'); return; }
+  toast('נסרק: ' + ip.value + ' – לוודא שזה המספר שעל המדבקה');
+}
+// אייפון: טוענים את ספריית הסריקה ברקע כשיש קליטה, כדי שתעבוד אחר כך גם בלי קליטה
+setTimeout(async () => { try { if (navigator.onLine !== false && !(await nativeScanner())) fetch(SCAN_LIB, { mode: 'cors' }).catch(() => {}); } catch (e) {} }, 8000);
+
 function toast(msg) {
   let c = $('#chip');
   if (!c) {
@@ -1984,6 +2061,7 @@ function fld(x, o) {
       });
     }
     b = (x.t === 'city' || x.t === 'addr') && !x.ro ? suggestBox(ip, x, o, fv) : ip;
+    if (x.scan && !x.ro) b = h('div', { cls: 'scan-row' }, ip, h('button', { type: 'button', cls: 'scan-btn', onclick: () => scanInto(ip) }, svgIcon(ICONS.cam, 18), 'סריקה'));
     if (x.t === 'date' && !x.ro) {
       // תצוגת תאריך משלנו (26/11/2026, משמאל לימין) מעל השדה המובנה, כי באייפון השדה המובנה מציג את הסדר מבולבל
       const fmtD = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
@@ -2316,6 +2394,7 @@ window.I18N_RU = {
   'צילום': 'Камера', 'גלריה': 'Галерея', 'תיבות דואר': 'Почтовые ящики'
 };
 /* ==/SHARED:ru== */
+try { Object.assign(window.I18N_RU, { 'סריקה': 'Скан', 'כוונו את המצלמה לברקוד שעל המדבקה': 'Наведите камеру на штрихкод на наклейке', 'ביטול': 'Отмена' }); } catch (e) {}
 /* ===== ממשק ברוסית – רק למשתמש שהוגדרה לו שפה רוסית באתר הניהול =====
    מתרגם רק את מה שמוצג על המסך. הערכים, הדיווח, ה-PDF והוואטסאפ נשארים בעברית. */
 const I18N = (() => {
@@ -2833,7 +2912,7 @@ function summary() {
     catch (e) { if (e && e.name === 'AbortError') return; window.open('https://wa.me/?text=' + encodeURIComponent(txt()), '_blank'); }
   };
 
-  const PS = pdfSet(out, ph, 'report-' + (S.date || ''), () => LAST_GPS);
+  const PS = pdfSet(out, ph, 'report-' + (S.date || ''), () => LAST_GPS, S._phm);
 
   return [
     h('div', { cls: 'step-header' }, h('h2', {}, 'סיכום הדיווח'), h('div', { cls: 'step-sub' }, 'לחיצה על שורה מחזירה אותך לעריכה שלה')),
@@ -3007,7 +3086,7 @@ function backupRow() {
 function savedWorkDetail(w) {
   const { out, ph } = w.data ? lines(w.data) : { out: w.lines || [], ph: [] };
   const txt = () => 'דוח ביצוע עבודה ' + w.id + '\n' + out.map(([a, b]) => a + ': ' + b).join('\n');
-  const PS = pdfSet(out, ph, 'report-' + ((w.meta && w.meta.date) || w.id), () => w.gps);
+  const PS = pdfSet(out, ph, 'report-' + ((w.meta && w.meta.date) || w.id), () => w.gps, w.data && w.data._phm);
 
   const editWork = () => {
     if (!w.data) { toast('לא ניתן לערוך רשומה ישנה ללא נתוני מקור'); return; }
@@ -3491,7 +3570,7 @@ const jpg = c => {
   return u;
 };
 
-async function mkPDF(out, ph, title = 'דוח ביצוע עבודה') {
+async function mkPDF(out, ph, title = 'דוח ביצוע עבודה', st = {}) {
   const W = 1190, H = 1684, M = 70, pages = [];
   let c, x, y;
   const np = () => {
@@ -3528,6 +3607,7 @@ async function mkPDF(out, ph, title = 'דוח ביצוע עבודה') {
         const px = PM + (maxW - w) / 2, py = PM + (maxH - h2) / 2;
         x.drawImage(m, px, py, w, h2);
         ix = px + w; iy = py;
+        try { stampPhoto(x, arr[j], px, py, w, h2, out, st); } catch (e) {}
       } catch (e) { x.fillStyle = '#000'; x.font = '24px Arial'; x.fillText('לא ניתן לטעון את התמונה', W - PM, PM + 100); }
       x.font = 'bold 28px Arial';
       const cw = x.measureText(cap).width + 28;
@@ -3555,12 +3635,34 @@ async function mkPDF(out, ph, title = 'דוח ביצוע עבודה') {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
+// חותמת על כל תמונה ב-PDF: מתי צולמה, נ.צ, חברה ומספר האתר. התמונה השמורה עצמה לא משתנה.
+function stampPhoto(x, d, px, py, w, h2, out, st) {
+  const m = ((st && st.phm) || {})[phHash(d)] || {};
+  let lat = m.lat, lon = m.lon;
+  if (lat == null) { const g = st && st.gps ? st.gps() : null; if (g && g.latitude != null) { lat = g.latitude; lon = g.longitude; } }
+  const val = k => { const l = out.find(r => r[0] === k); return l ? String(l[1] || '').trim() : ''; };
+  const site = out.find(r => /^מספר /.test(r[0]) && r[0] !== 'מספר בית' && String(r[1] || '').trim());
+  const L = [];
+  if (m.at) L.push('צולם: ' + lrm(fdt(m.at)));
+  if (lat != null) L.push('נ.צ: ' + lrm(Number(lat).toFixed(6) + ', ' + Number(lon).toFixed(6)));
+  const co = val('חברה'), sn = site ? site[0].replace(/^מספר /, '') + ' ' + lrm(String(site[1]).trim()) : '';
+  if (co || sn) L.push([co, sn].filter(Boolean).join(' · '));
+  if (!L.length) return;
+  x.save(); x.direction = 'rtl'; x.textAlign = 'right';
+  x.font = 'bold 26px Arial';
+  const lh = 36, bw = Math.min(w - 20, Math.max(...L.map(t => x.measureText(t).width)) + 32), bh = L.length * lh + 18;
+  const bx = px + w - bw - 10, by = py + h2 - bh - 10;
+  x.fillStyle = 'rgba(0,0,0,0.62)'; x.fillRect(bx, by, bw, bh);
+  x.fillStyle = '#fff'; L.forEach((t, k) => x.fillText(t, bx + bw - 16, by + 12 + (k + 1) * lh - 10));
+  x.restore();
+}
+
 const pcache = new Map();
-const getPdf = (out, ph, title) => {
+const getPdf = (out, ph, title, st) => {
   const k = JSON.stringify([out, ph, title || '']);
   if (!pcache.has(k)) {
     if (pcache.size >= 4) pcache.delete(pcache.keys().next().value);
-    const pr = mkPDF(out, ph, title); pr.catch(() => pcache.delete(k)); pcache.set(k, pr);
+    const pr = mkPDF(out, ph, title, st); pr.catch(() => pcache.delete(k)); pcache.set(k, pr);
   }
   return pcache.get(k);
 };
@@ -3618,9 +3720,9 @@ function waName(out, fallback) {
   const n = parts.join(' - ').replace(/"/g, '״').replace(/[^\u0590-\u05FFA-Za-z0-9 \-_.,()'׳״]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
   return n || fallback;
 }
-function pdfSet(out, ph, base, gpsFn) {
+function pdfSet(out, ph, base, gpsFn, phm) {
   base = waName(out, base);
-  const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title) }));
+  const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title, { phm: phm || {}, gps: gpsFn }) }));
   docs.forEach(d => d.p.catch(() => {}));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // וואטסאפ באנדרואיד לפעמים מתעלם מהטקסט כשמשתפים קבצים – לכן ההודעה גם מועתקת ללוח
