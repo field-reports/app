@@ -1209,9 +1209,17 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <div id="app"></div>
 
 <script>
+/* הגנה: אם הקובץ הזה הועלה בטעות למאגר הלא נכון – פס אדום בראש הדף */
+(function () { try { if (/^\/admin(\/|$)/.test(location.pathname)) document.addEventListener('DOMContentLoaded', function () {
+  var d = document.createElement('div');
+  d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;background:#c00;color:#fff;font:700 18px sans-serif;padding:14px;text-align:center;direction:rtl';
+  d.textContent = 'שים לב: זה הקובץ של אפליקציית השטח, והוא הועלה בטעות למאגר admin. יש להעלות אותו ל-field-reports/app.';
+  document.body.appendChild(d); }); } catch (e) {} })();
+</script>
+<script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.08-3';
+const APP_VER = '2026.12.08-4';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1379,8 +1387,8 @@ const isUni = () => S.co === 'UNIGAEA';
 // ב-HOT (שלא בתחזוקה) מותר להזין גם מקף (-) במספר הארונית; ב-HOT מותרת גם האות P (p/פ מומרות ל-P)
 /* ==SHARED:rules== */
 /* ===== קוד משותף לאפליקציית השטח ולאתר הניהול =====
-   מקור יחיד: הקובץ הזה (ברפו Avi). אחרי שינוי מריצים: python3 tools/sync-shared.py
-   הסקריפט מעתיק אותו לתוך index-new.html של האפליקציה ול-shared/rules.js של האתר,
+   מקור יחיד: הקובץ הזה (במאגר field-reports/app). אחרי שינוי מריצים: python3 tools/sync-shared.py
+   הסקריפט מעתיק אותו לתוך index.html של האפליקציה ול-shared/rules.js של אתר הניהול (field-reports/admin),
    והבדיקות נכשלות אם עותק כלשהו לא זהה. */
 const WK_ACT = 'הפעלה בלבד';
 /* ===== טבלת חוקים לפי חברה =====
@@ -2308,7 +2316,7 @@ async function loadProfile() {
 /* ==SHARED:ru== */
 /* מילון רוסית לאפליקציית הדיווח – תרגום תצוגה בלבד.
    המשתמש רואה רוסית, אבל הערכים נשמרים ונשלחים בעברית (הדיווחים, האתר, האקסל וה-PDF נשארים בעברית).
-   עדיין לא מחובר לאפליקציה. פעמון = Колокол, צב״ד = ONT (אושר). */
+   עדיין לא מחובר לאפליקציה. פעמון = Паамон (תעתיק של המילה העברית), צב״ד = ONT (אושר). */
 window.I18N_RU = {
   // שלבים
   'פרטים ראשוניים': 'Основные данные', 'בחירת חברה': 'Выбор компании', 'סוג עבודה': 'Тип работы',
@@ -2326,7 +2334,7 @@ window.I18N_RU = {
   'הפעלה בלבד': 'Только активация', 'הפעלות': 'Только активация', 'התקנת פנל': 'Установка панели', 'מה הוקם?': 'Что смонтировано?',
   'קלוז׳ר': 'Муфта', 'ארונית': 'Шкаф',
   // מיקום
-  'גוב': 'Колодец', 'עמוד': 'Столб', 'פילר': 'Пиллар', 'פעמון': 'Колокол',
+  'גוב': 'Колодец', 'עמוד': 'Столб', 'פילר': 'Пиллар', 'פעמון': 'Паамон',
   'אחר': 'Другое', 'גוב או עמוד': 'Колодец или столб', 'גוב, עמוד או פילר': 'Колодец, столб или пиллар',
   'גוב, עמוד, פילר או פעמון': 'Колодец, столб, пиллар или колокол', 'גוב/עמוד': 'Колодец/столб', 'תשתית': 'Инфраструктура',
   'מספר ': 'Номер ', 'מספר עמוד': 'Номер столба', 'מספר פילר': 'Номер пиллара', 'מספר פעמון': 'Номер колокола',
@@ -2449,6 +2457,7 @@ window.I18N_RU = {
   'האחסון המלא אינו זמין. רשימת השחזור המקומית, אם קיימת, חלקית בלבד.': 'Полное хранилище недоступно. Локальный список, если есть, неполный.',
   'השם נקבע לפי המשתמש המחובר ואי אפשר לשנותו': 'Имя задано по вошедшему пользователю и не меняется',
   'יום ראשון': 'воскресенье', 'יום שני': 'понедельник', 'יום שלישי': 'вторник', 'יום רביעי': 'среда', 'יום חמישי': 'четверг', 'יום שישי': 'пятница', 'שבת': 'суббота',
+  'זמין אחרי שיתוף': 'доступно после отправки',
   'צילום': 'Камера', 'גלריה': 'Галерея', 'תיבות דואר': 'Почтовые ящики'
 };
 /* ==/SHARED:ru== */
@@ -2962,7 +2971,7 @@ function summary() {
     ))
   ];
 
-  const txt = () => 'דוח ביצוע עבודה' + (saved ? ' ' + saved.id : '') + '\n' + out.map(([a, b]) => a + ': ' + b).join('\n');
+  const txt = () => 'דוח ביצוע עבודה' + (saved ? ' ' + saved.id : '') + '\n' + out.filter(l => !PHCNT(l)).map(([a, b]) => a + ': ' + b).join('\n');
 
   const share = async () => {
     await saveWorkRecord(out, ph);
@@ -3143,7 +3152,7 @@ function backupRow() {
 
 function savedWorkDetail(w) {
   const { out, ph } = w.data ? lines(w.data) : { out: w.lines || [], ph: [] };
-  const txt = () => 'דוח ביצוע עבודה ' + w.id + '\n' + out.map(([a, b]) => a + ': ' + b).join('\n');
+  const txt = () => 'דוח ביצוע עבודה ' + w.id + '\n' + out.filter(l => !PHCNT(l)).map(([a, b]) => a + ': ' + b).join('\n');
   const PS = pdfSet(out, ph, 'report-' + ((w.meta && w.meta.date) || w.id), () => w.gps, w.data && w.data._phm);
 
   const editWork = () => {
@@ -3726,7 +3735,10 @@ const getPdf = (out, ph, title, st) => {
 };
 
 // דיווח שכולל גם פרטי ארון וגם הפעלה ← שני מסמכים נפרדים: "PDF ארון" ו"PDF הפעלה" (לא מאוחדים)
+// שורות ספירת תמונות ("1 תמונות") לא מוצגות בדוח – התמונות עצמן מופיעות בדוח ונשלחות כרגיל
+const PHCNT = l => /^\d+\+?\s*תמונות$/.test(String(l[1] == null ? '' : l[1]).trim());
 function docsOf(out, ph) {
+  out = out.filter(l => !/^\d+\+?\s*תמונות$/.test(String(l[1] == null ? '' : l[1]).trim()));
   const hasAct = ph.some(p => p[2] === 'act');
   const hasCab = out.some(l => l[2] === 'cab') || ph.some(p => p[2] === 'cab');
   if (!(hasAct && hasCab)) return [{ name: '', label: '', title: 'דוח ביצוע עבודה', out, ph }];
@@ -3804,13 +3816,19 @@ function pdfSet(out, ph, base, gpsFn, phm) {
         if (e && e.name === 'AbortError') return;
         if (e && e.name === 'NotAllowedError' && set !== fls) { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; }
         if (set === fls) {
-          try { await attempt(plain); return; }
+          try { await attempt(plain); unlockDl(); return; }
           catch (e2) { if (e2 && e2.name === 'AbortError') return; if (e2 && e2.name === 'NotAllowedError') { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; } throw e2; }
         }
         throw e;
       }
-    } else for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); }
+      unlockDl();
+    } else { for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); } unlockDl(); }
   };
+  // "הורדת PDF למכשיר" נפתחת רק אחרי שיתוף שהושלם (שיתוף קודם, הורדה אחר כך).
+  // מכשיר שלא יכול לשתף קבצים (למשל מחשב) – ההורדה פתוחה מההתחלה.
+  let shared = false; const dlBtns = [];
+  const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } })();
+  const unlockDl = () => { if (shared) return; shared = true; dlBtns.forEach(b => { b.disabled = false; b.classList.remove('locked'); const n = b.querySelector('.lockhint'); if (n) n.remove(); }); };
   const copyBtn = () => h('button', { cls: 'btn sec', onclick: () => copyMsg(false) }, 'העתק הודעה (להדבקה בוואטסאפ)');
   const download = async () => { for (let k = 0; k < docs.length; k++) { dl(await docs[k].p, docs[k].fn); if (k < docs.length - 1) await wait(600); } };
   const saveAs = async d => {
@@ -3822,7 +3840,12 @@ function pdfSet(out, ph, base, gpsFn, phm) {
   const btns = (okFirst, beforeSave) => [
     ...(many ? docs.map((d, k) => h('button', { cls: 'btn' + (okFirst && k === 0 ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה – ' + d.name, [k]); }) }, svgIcon(ICONS.share, 19), 'שיתוף ' + d.label)) :
       [h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), docs[0].label ? 'שיתוף ' + docs[0].label : 'שיתוף PDF (עם תמונות)')]),
-    h('button', { cls: 'btn' + (okFirst ? '' : ' sec'), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }) }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר'),
+    (() => {
+      const lock = canShareFiles && !shared;
+      const b = h('button', { cls: 'btn' + (okFirst ? '' : ' sec') + (lock ? ' locked' : ''), onclick: e => { if (b.disabled) return; return busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }); } }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר', lock ? h('small', { cls: 'lockhint' }, ' (זמין אחרי שיתוף)') : null);
+      if (lock) b.disabled = true;
+      dlBtns.push(b); return b;
+    })(),
     ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; if (hnd) { await writeHandle(hnd, b); toast('הקובץ נשמר'); } else dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
     ...(/Android/i.test(navigator.userAgent) ? [copyBtn()] : [])
   ];
