@@ -1211,7 +1211,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.08-1';
+const APP_VER = '2026.12.08-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1482,7 +1482,9 @@ const ACT6 = ['בדיקת עוצמות בצב״ד', 'סיום הפעלה מהצ�
 const NOACT_PH = ['תמונה צב״ד', 'תמונה מד אור עם דמוקס'];
 // צב״ד ומד אור – רק ב-PDF ההפעלה; ארון פתוח – רק בארונית; ארון סגור עם מדבקה וארון מרחוק – בשני הקבצים
 const ACTPH = (g, show, pre = '') => ACT6.map((l, k) => ({ ...f('ph:' + g + ':' + l, 'photo', pre + l, show ? { show } : {}), grp: k < 3 ? 'act' : k === 3 ? 'cab' : 'both' }));
-const CL_PH = ['תמונת קלוז׳ר', 'תמונת מגש היתוכים', 'תמונת סל איסוף', 'צילום כבלים בקלוז׳ר', 'צילום מרחוק של עמוד/גוב סגור'];
+const CL_PH = ['תמונת קלוז׳ר תלוי', 'תמונת מגש היתוכים כולל דיגלונים', 'תמונת סל איסוף', 'צילום כבלים ודיגלונים בקלוז׳ר', 'צילום מרחוק של עמוד/גוב סגור'];
+// שמות ישנים של תמונות קלוז׳ר – תמונות שכבר צורפו (טיוטה / עבודה שמורה) עוברות לשם החדש
+const CL_PH_OLD = { 'תמונת קלוז׳ר': 'תמונת קלוז׳ר תלוי', 'תמונת מגש היתוכים': 'תמונת מגש היתוכים כולל דיגלונים', 'צילום כבלים בקלוז׳ר': 'צילום כבלים ודיגלונים בקלוז׳ר' };
 const NOTES = { title: 'הערות', fields: [f('notes', 'area', 'טקסט חופשי', { opt: 1 })] };
 const NOTES_ACT = { title: 'הערות', fields: [f('notes', 'area', 'טקסט חופשי', { opt: 1, grp: 'act' })] };
 const has = v => () => (S.acts || []).includes(v);
@@ -1581,6 +1583,7 @@ const normalizeS = () => {
   const lockedCn = (getSess() || {}).contractor;
   if (lockedCn) S.contractor = lockedCn;                       // שם הקבלן נקבע לפי המשתמש המחובר
   if (CT_LEGACY[S.ct]) S.ct = CT_LEGACY[S.ct];
+  ['ph:', 'ph:pk:'].forEach(pre => Object.keys(CL_PH_OLD).forEach(o => { const a = pre + o, b = pre + CL_PH_OLD[o]; if (Array.isArray(S[a])) { if (!(Array.isArray(S[b]) && S[b].length)) S[b] = S[a]; delete S[a]; } }));
   if (!bellOk()) { if (S.loc === 'פעמון') delete S.loc; if (S.ext === 'פעמון') delete S.ext; }   // פעמון רק ב-HOT בהקמות
   if (S.loc === 'פילר' && !locPil()) { delete S.loc; delete S.locNum; }
   if (S.ct === 'פתיחה סגירה') delete S.win;                    // בפתיחה סגירה אין התקנת חלון
@@ -1607,7 +1610,7 @@ const stepsRaw = () => {
   normalizeS();
   const uni = isUni(), build = S.wk === 'הקמות' || S.wk === 'לקוח עסקי';
   return [
-  { title: 'פרטים ראשוניים', fields: [f('contractor', 'text', 'קבלן מבצע', { get ro() { return !!(getSess() || {}).contractor; } }), f('date', 'date', 'תאריך ביצוע'), f('project', 'text', 'שם פרויקט/מפה'), f('city', 'city', 'עיר'), f('address', 'addr', 'כתובת'), f('hn', 'text', 'מספר בית', { ph: 'למשל 10 או 10א' })] },
+  { title: 'פרטים ראשוניים', fields: [f('contractor', 'text', 'קבלן מבצע', { get ro() { return !!(getSess() || {}).contractor; } }), f('date', 'date', 'תאריך ביצוע'), f('project', 'text', 'שם פרויקט/מפה'), f('city', 'city', 'עיר'), f('address', 'addr', 'כתובת', { ph: 'שם הרחוב בלבד, בלי מספרים' }), f('hn', 'text', 'מספר בית', { ph: 'למשל 10 או 10א' })] },
   { title: 'בחירת חברה', fields: [f('co', 'choice', 'חברה', { o: CO_LIST })] },
   { title: 'סוג עבודה', fields: [f('wk', 'choice', 'סוג עבודה', { o: R().works.filter(w => !R().hideWorks.includes(w) || S.wk === w) })] },
   ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: R().buildKinds })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
@@ -1714,7 +1717,7 @@ async function fetchAddr(q) {
   j.forEach(p => {
     const a = p.address || {}, road = a.road || a.pedestrian || a.footway || a.path;
     if (!road) return;
-    const v = road + (a.house_number ? ' ' + a.house_number : '');
+    const v = String(road).replace(/\d/g, '').replace(/\s+/g, ' ').trim();   // כתובת – בלי מספרים
     if (!seen.has(v)) { seen.add(v); out.push(v); }
   });
   return (addrCache[q] = out);
@@ -1723,7 +1726,7 @@ function suggestBox(ip, x, o, fv) {
   const box = h('div', { cls: 'sg-box', style: 'display:none' });
   let tm, tok = 0;
   const hide = () => { box.style.display = 'none'; };
-  const pick = v => { ip.value = v; o[x.k] = v; if (x.t === 'addr') { addrPicked = v; o._addrPick = v; } fv.classList.add('on'); const g = ip.closest('.field-group'); if (g) g.classList.remove('miss'); hide(); updSP(); sd(); };
+  const pick = v => { if (x.t === 'addr') v = String(v).replace(/\d/g, '').replace(/\s+/g, ' ').trim(); ip.value = v; o[x.k] = v; if (x.t === 'addr') { addrPicked = v; o._addrPick = v; } fv.classList.add('on'); const g = ip.closest('.field-group'); if (g) g.classList.remove('miss'); hide(); updSP(); sd(); };
   const render = (items, hint) => {
     box.replaceChildren(...items.map(v => h('button', { type: 'button', cls: 'sg-it', onmousedown: e => e.preventDefault(), onclick: () => pick(v) }, v)), ...(hint ? [h('div', { cls: 'sg-hint' }, hint)] : []));
     box.style.display = items.length || hint ? 'block' : 'none';
@@ -2091,6 +2094,7 @@ function fld(x, o) {
     fv.setAttribute('class', 'fv' + (String(o[x.k] || '').trim() ? ' on' : ''));
     if (L.firstChild) L.firstChild.append(fv);
     ip.oninput = () => {
+      if (x.t === 'addr' && /\d/.test(ip.value)) ip.value = ip.value.replace(/\d/g, '');   // כתובת: בלי מספרים (מספר הבית בשדה נפרד)
       if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
       o[x.k] = ip.value;
       fv.classList.toggle('on', !!ip.value.trim());
@@ -2448,7 +2452,7 @@ window.I18N_RU = {
   'צילום': 'Камера', 'גלריה': 'Галерея', 'תיבות דואר': 'Почтовые ящики'
 };
 /* ==/SHARED:ru== */
-try { Object.assign(window.I18N_RU, { 'סריקה': 'Скан', 'כוונו את המצלמה לברקוד שעל המדבקה': 'Наведите камеру на штрихкод на наклейке', 'ביטול': 'Отмена' }); } catch (e) {}
+try { Object.assign(window.I18N_RU, { 'סריקה': 'Скан', 'כוונו את המצלמה לברקוד שעל המדבקה': 'Наведите камеру на штрихкод на наклейке', 'ביטול': 'Отмена', 'תמונת קלוז׳ר תלוי': 'Фото подвешенной муфты', 'תמונת מגש היתוכים כולל דיגלונים': 'Фото сплайс-кассеты с диглонами', 'צילום כבלים ודיגלונים בקלוז׳ר': 'Фото кабелей и диглонов в муфте', 'שם הרחוב בלבד, בלי מספרים': 'Только название улицы, без цифр' }); } catch (e) {}
 /* ===== ממשק ברוסית – רק למשתמש שהוגדרה לו שפה רוסית באתר הניהול =====
    מתרגם רק את מה שמוצג על המסך. הערכים, הדיווח, ה-PDF והוואטסאפ נשארים בעברית. */
 const I18N = (() => {
