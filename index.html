@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.08-7';
+const APP_VER = '2026.12.08-8';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -2470,6 +2470,7 @@ window.I18N_RU = {
   'השם נקבע לפי המשתמש המחובר ואי אפשר לשנותו': 'Имя задано по вошедшему пользователю и не меняется',
   'יום ראשון': 'воскресенье', 'יום שני': 'понедельник', 'יום שלישי': 'вторник', 'יום רביעי': 'среда', 'יום חמישי': 'четверг', 'יום שישי': 'пятница', 'שבת': 'суббота',
   'זמין אחרי שיתוף': 'доступно после отправки',
+  'זמין אחרי שיתוף של שני הקבצים': 'доступно после отправки обоих файлов', 'כדי להוריד – יש לשתף גם את ה-PDF השני': 'Чтобы скачать – отправьте и второй PDF',
   'צילום': 'Камера', 'גלריה': 'Галерея', 'תיבות דואר': 'Почтовые ящики'
 };
 /* ==/SHARED:ru== */
@@ -3852,22 +3853,28 @@ function pdfSet(out, ph, base, gpsFn, phm) {
         if (e && e.name === 'AbortError') return;
         if (e && e.name === 'NotAllowedError' && set !== fls) { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; }
         if (set === fls) {
-          try { await attempt(plain); unlockDl(); return; }
+          try { await attempt(plain); unlockDl(ds); return; }
           catch (e2) { if (e2 && e2.name === 'AbortError') return; if (e2 && e2.name === 'NotAllowedError') { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; } throw e2; }
         }
         throw e;
       }
-      unlockDl();
-    } else { for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); } unlockDl(); }
+      unlockDl(ds);
+    } else { for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); } unlockDl(ds); }
   };
   // "הורדת PDF למכשיר" נפתחת רק אחרי שיתוף שהושלם (שיתוף קודם, הורדה אחר כך).
   // מכשיר שלא יכול לשתף קבצים (למשל מחשב) – ההורדה פתוחה מההתחלה.
   // הסימון נשמר מחוץ למסך: אחרי שיתוף המסך נבנה מחדש, והכפתור צריך להישאר פתוח
   const shKey = 'pdfsh:' + docs.map(d => d.fn).join('|');
   let shared = PDF_SHARED.has(shKey); try { if (!shared && sessionStorage.getItem(shKey)) { shared = true; PDF_SHARED.add(shKey); } } catch (e) {}
+  // ארון + הפעלה: ההורדה נפתחת רק אחרי ששני הקבצים שותפו (כל אחד בנפרד או יחד)
+  const docKey = d => 'pdfsh1:' + d.fn;
+  const docDone = d => { if (PDF_SHARED.has(docKey(d))) return true; try { return !!sessionStorage.getItem(docKey(d)); } catch (e) { return false; } };
   const dlBtns = [];
   const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } })();
-  const unlockDl = () => { PDF_SHARED.add(shKey); try { sessionStorage.setItem(shKey, '1'); } catch (e) {} shared = true; [...dlBtns, ...[...document.querySelectorAll('button.locked')].filter(b => b.dataset.shkey === shKey)].forEach(b => { b.disabled = false; b.classList.remove('locked'); const n = b.querySelector('.lockhint'); if (n) n.remove(); }); };
+  const unlockDl = ds => {
+    (ds || docs).forEach(d => { PDF_SHARED.add(docKey(d)); try { sessionStorage.setItem(docKey(d), '1'); } catch (e) {} });
+    if (!docs.every(docDone)) { if (docs.length > 1) toast('כדי להוריד – יש לשתף גם את ה-PDF השני'); return; }
+    PDF_SHARED.add(shKey); try { sessionStorage.setItem(shKey, '1'); } catch (e) {} shared = true; [...dlBtns, ...[...document.querySelectorAll('button.locked')].filter(b => b.dataset.shkey === shKey)].forEach(b => { b.disabled = false; b.classList.remove('locked'); const n = b.querySelector('.lockhint'); if (n) n.remove(); }); };
   const copyBtn = () => h('button', { cls: 'btn sec', onclick: () => copyMsg(false) }, 'העתק הודעה (להדבקה בוואטסאפ)');
   const download = async () => { for (let k = 0; k < docs.length; k++) { dl(await docs[k].p, docs[k].fn); if (k < docs.length - 1) await wait(600); } };
   const saveAs = async d => {
@@ -3881,7 +3888,7 @@ function pdfSet(out, ph, base, gpsFn, phm) {
       [h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), docs[0].label ? 'שיתוף ' + docs[0].label : 'שיתוף PDF (עם תמונות)')]),
     (() => {
       const lock = canShareFiles && !shared;
-      const b = h('button', { cls: 'btn' + (okFirst ? '' : ' sec') + (lock ? ' locked' : ''), 'data-shkey': shKey, onclick: e => { if (b.disabled) return; return busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }); } }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר', lock ? h('small', { cls: 'lockhint' }, ' (זמין אחרי שיתוף)') : null);
+      const b = h('button', { cls: 'btn' + (okFirst ? '' : ' sec') + (lock ? ' locked' : ''), 'data-shkey': shKey, onclick: e => { if (b.disabled) return; return busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }); } }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר', lock ? h('small', { cls: 'lockhint' }, many ? ' (זמין אחרי שיתוף של שני הקבצים)' : ' (זמין אחרי שיתוף)') : null);
       if (lock) b.disabled = true;
       dlBtns.push(b); return b;
     })(),
