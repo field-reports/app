@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.08-5';
+const APP_VER = '2026.12.08-6';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -2602,6 +2602,29 @@ async function getGPSLocation() {
   });
 }
 
+// לפני העלאה: מוודאים שהתמונה היא באמת JPG (תמונת HEIC מאייפון מוצגת ריקה במחשב Windows).
+// בודקים את תחילת הקובץ (FF D8 = JPG); אם זה לא JPG – ממירים ל-JPG דרך ציור מחדש. אם ההמרה נכשלה – מעלים כמו שהיה.
+async function ensureJpegBlob(blob) {
+  try {
+    const head = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+    if (head[0] === 0xFF && head[1] === 0xD8) return blob.type === 'image/jpeg' ? blob : new Blob([blob], { type: 'image/jpeg' });
+    let src = null, close = () => {};
+    if (typeof createImageBitmap === 'function') { try { src = await createImageBitmap(blob); close = () => { try { src.close(); } catch (e) {} }; } catch (e) {} }
+    if (!src) {
+      const u = URL.createObjectURL(blob);
+      src = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
+      close = () => { try { URL.revokeObjectURL(u); } catch (e) {} };
+    }
+    if (!src) return blob;
+    const w = src.naturalWidth || src.width, hh = src.naturalHeight || src.height;
+    if (!w || !hh) { close(); return blob; }
+    const c = document.createElement('canvas'); c.width = w; c.height = hh;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, hh); x.drawImage(src, 0, 0, w, hh); close();
+    const out = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.8));
+    return out && out.size > 200 ? out : blob;
+  } catch (e) { return blob; }
+}
+
 async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
   const uploadedPhotos = [];
   const bucket = 'report-photos';
@@ -2612,7 +2635,7 @@ async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
       const dataUrl = images[imgIdx];
       try {
         const res = await fetch(dataUrl);
-        const blob = await res.blob();
+        const blob = await ensureJpegBlob(await res.blob());
         const fileName = `${reportId}/${Date.now()}_${catIdx}_${imgIdx}.jpg`;
         const uploadUrl = `${supabaseBaseUrl}/storage/v1/object/${bucket}/${fileName}`;
 
