@@ -2115,7 +2115,7 @@ function fld(x, o) {
       });
     }
     b = (x.t === 'city' || x.t === 'addr') && !x.ro ? suggestBox(ip, x, o, fv) : ip;
-    if (x.scan && !x.ro && ['IBC', 'HOT', 'RIMON'].includes(S.co)) b = h('div', { cls: 'scan-row' }, ip, h('button', { type: 'button', cls: 'scan-btn', onclick: () => scanInto(ip) }, svgIcon(ICONS.cam, 18), 'סריקה'));
+    if (x.scan && !x.ro && ['IBC', 'RIMON'].includes(S.co)) b = h('div', { cls: 'scan-row' }, ip, h('button', { type: 'button', cls: 'scan-btn', onclick: () => scanInto(ip) }, svgIcon(ICONS.cam, 18), 'סריקה'));
     if (x.t === 'date' && !x.ro) {
       // תצוגת תאריך משלנו (26/11/2026, משמאל לימין) מעל השדה המובנה, כי באייפון השדה המובנה מציג את הסדר מבולבל
       const fmtD = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
