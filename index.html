@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.09-1';
+const APP_VER = '2026.12.09-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1546,12 +1546,13 @@ const CAB = () => [
 
 const ACT_YN = ['כולל הפעלה', 'לא כולל הפעלה'];
 // שלב תמונות לפי פעולה: תמונה מרחוק + מקרוב, ובמקרה של "כולל הפעלה" גם צב״ד ומד אור – הכל חובה
+// 9.12: בתקלות אין הפעלה (בכל החברות) – בלי שאלת "כולל / לא כולל הפעלה".
+// התמונות = מה שהיה ב"לא כולל הפעלה": מרחוק + מקרוב + צב״ד + מד אור עם דמוקס (אותם מפתחות כמו קודם)
 const actPhotoStep = (act, key, g) => ({
   title: 'תמונות – ' + act,
   fields: [
     ...PHG(g, ['תמונה מרחוק', 'תמונה מקרוב'], null, act + ' – '),
-    ...ACTPH(g, () => S[key] === 'כולל הפעלה', act + ' – '),
-    ...PHG(g + 'n', NOACT_PH, () => S[key] === 'לא כולל הפעלה', act + ' – ')
+    ...PHG(g + 'n', NOACT_PH, null, act + ' – ')
   ]
 });
 
@@ -1573,10 +1574,7 @@ const MT = () => {
         f('fext', 'choice', 'מיקום חיצוני', { o: ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר'], show: () => has('תיקון בארונית')() && S.fcl === 'חיצוני' }),
         f('fPole', 'num', 'מספר עמוד', { show: () => R().cabLocNum && has('תיקון בארונית')() && S.fcl === 'חיצוני' && S.fext === 'עמוד' }),
         f('fextO', 'text', 'פירוט', { show: () => has('תיקון בארונית')() && S.fcl === 'חיצוני' && S.fext === 'אחר' }),
-        f('aCab', 'choice', 'תיקון בארונית – הפעלה', { o: ACT_YN, show: has('תיקון בארונית'), grp: 'both' }),
         f('fSp', 'choice', 'סוג מפצל', { o: SP, show: has('החלפת מפצל') }),
-        f('aSpl', 'choice', 'החלפת מפצל – הפעלה', { o: ACT_YN, show: has('החלפת מפצל'), grp: 'both' }),
-        f('aPig', 'choice', 'החלפת Pigtail – הפעלה', { o: ACT_YN, show: has('החלפת Pigtail'), grp: 'both' }),
         f('nK', 'count', 'כמות קלוז׳רים שנפתחו', { show: has('פתיחת קלוז׳רים') }),
         f('cls', 'rows', 'קלוז׳ר', { n: 'nK', show: has('פתיחת קלוז׳רים'), cols: [f('n', 'num', 'מספר קלוז׳ר', { alpha: true, ph: 'ספרות, אנגלית ומקף' }), f('fus', 'num', 'כמות היתוכים')] })
       ] }
