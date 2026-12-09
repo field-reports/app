@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.08-8';
+const APP_VER = '2026.12.09-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1404,6 +1404,7 @@ const CO_BASE = {
   faultTypes: ['תקלת עוצמות', 'Optical issue'],          // סוג תקלה
   faultActs: ['תיקון בארונית', 'החלפת מפצל', 'החלפת Pigtail', 'פתיחת קלוז׳רים'],   // פעולות בתקלה
   cabNumRequired: false,                                 // מספר ארונית חובה
+  cabLocNum: true,                                       // מספר עמוד / פילר / פעמון כשהארונית חיצונית (ב-HOT בלי – רק מספר ארונית)
   cabNumDash: false,                                     // מקף במספר ארונית (לא בתחזוקה)
   cabNumP: false,                                        // האות P במספר ארונית
   numDash: false,                                        // מקף בשדות מספר רגילים
@@ -1419,11 +1420,13 @@ const CO_BASE = {
 };
 const CO_RULES = {
   IBC: { ...CO_BASE,
+    cabNumRequired: true,                                // 9.12: מספר ארונית חובה
     clPillar: true },
   HOT: { ...CO_BASE,
     hideWorks: ['תחזוקה'],                               // תחזוקת HOT – במחלקה נפרדת
     mtSubs: ['תקלות', 'הרחבות'],                         // ב-HOT אין העתקות
     cabNumRequired: true, cabNumDash: true, cabNumP: true, numDash: true,
+    cabLocNum: false,                                    // 9.12: בפרטי ארונית – בלי מספר עמוד/פילר/פעמון
     clPillar: true, bellWorks: ['הקמות', WK_ACT], coClNumLabel: true,
     cableDash: true, cableAlphaWorks: ['ציר הזנה'], pillarAlpha: true },
   UNIGAEA: { ...CO_BASE,
@@ -1534,7 +1537,7 @@ const CL = () => [
 const isPPC = () => S.cl === 'פנימי' && S.it === 'PPC';
 const PPC_BLD = { ...f('ph:ppc:bld', 'photo', 'צילום בניין', { show: isPPC }), grp: 'both' };
 const CAB = () => [
-  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: isPPC }), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
+  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: isPPC }), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
   { title: 'היתוכים ומפצלים', fields: [f('fus', 'num', 'מספר היתוכים'), f('ns', 'count', 'כמות מפצלים'), f('spl', 'rows', 'מפצל', { n: 'ns', cols: [f('t', 'choice', 'סוג מפצל', { o: [...SP, 'Pigtail'] })] })] },
   { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' })] },
   { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה'), PPC_BLD] },
@@ -1568,7 +1571,7 @@ const MT = () => {
         f('fFus', 'num', 'כמות היתוכים', { show: has('תיקון בארונית') }),
         f('fcl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'], show: has('תיקון בארונית') }),
         f('fext', 'choice', 'מיקום חיצוני', { o: ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר'], show: () => has('תיקון בארונית')() && S.fcl === 'חיצוני' }),
-        f('fPole', 'num', 'מספר עמוד', { show: () => has('תיקון בארונית')() && S.fcl === 'חיצוני' && S.fext === 'עמוד' }),
+        f('fPole', 'num', 'מספר עמוד', { show: () => R().cabLocNum && has('תיקון בארונית')() && S.fcl === 'חיצוני' && S.fext === 'עמוד' }),
         f('fextO', 'text', 'פירוט', { show: () => has('תיקון בארונית')() && S.fcl === 'חיצוני' && S.fext === 'אחר' }),
         f('aCab', 'choice', 'תיקון בארונית – הפעלה', { o: ACT_YN, show: has('תיקון בארונית'), grp: 'both' }),
         f('fSp', 'choice', 'סוג מפצל', { o: SP, show: has('החלפת מפצל') }),
