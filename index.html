@@ -3056,6 +3056,7 @@ async function getSubFresh(reg) {
 }
 // התראה למנהל (דיווח חדש / בקשת איפוס סיסמה) – שקט, לא משפיע על השמירה אם נכשל
 async function notifyAdmins(kind) {
+  if (kind !== 'password_request') return; /* התראה למנהל רק על 'שכחתי סיסמה' */
   try { const tok = await authToken(); await fetch(SB_URL + '/functions/v1/send-push', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ event: kind }) }); } catch (e) {}
 }
 async function savePushSub(sub) {
