@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.09-2';
+const APP_VER = '2026.12.10-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1407,6 +1407,7 @@ const CO_BASE = {
   cabLocNum: true,                                       // מספר עמוד / פילר / פעמון כשהארונית חיצונית (ב-HOT בלי – רק מספר ארונית)
   cabNumDash: false,                                     // מקף במספר ארונית (לא בתחזוקה)
   cabNumP: false,                                        // האות P במספר ארונית
+  cabOpenWorks: [],                                      // סוגי עבודה שבהם בפרטי ארונית בוחרים "התקנת ארונית" / "פתיחת ארונית"
   numDash: false,                                        // מקף בשדות מספר רגילים
   clPillar: false,                                       // פילר כמיקום קלוז׳ר (בהקמות)
   bellWorks: [],                                         // סוגי עבודה שבהם יש "פעמון" כמיקום
@@ -1428,6 +1429,7 @@ const CO_RULES = {
     cabNumRequired: true, cabNumDash: true, cabNumP: true, numDash: true,
     cabLocNum: false,                                    // 9.12: בפרטי ארונית – בלי מספר עמוד/פילר/פעמון
     clPillar: true, bellWorks: ['הקמות', WK_ACT], coClNumLabel: true,
+    cabOpenWorks: ['הקמות'],                             // 10.12: הקמות ארונית – התקנה או פתיחה
     cableDash: true, cableAlphaWorks: ['ציר הזנה'], pillarAlpha: true },
   UNIGAEA: { ...CO_BASE,
     works: ['לקוח עסקי', 'התקנת פנל', 'תחזוקה', 'ציר הזנה'],
@@ -1447,7 +1449,8 @@ const CO_LIST = Object.keys(CO_RULES);
 function billQty(d) {
   const S = k => d[k] == null ? '' : String(d[k]).trim();
   const wk = S('wk') === 'הפעלות' ? WK_ACT : S('wk'), sub = S('sub'), ks = S('ks');
-  const type = wk === 'תחזוקה' && sub ? 'תחזוקה – ' + sub : (wk === 'הקמות' || wk === 'לקוח עסקי') && ks ? wk + ' – ' + ks : wk;
+  const cabOpen = ks === 'ארונית' && S('cabMode') === 'פתיחת ארונית';   // HOT הקמות: פתיחת ארונית (לא התקנה)
+  const type = wk === 'תחזוקה' && sub ? 'תחזוקה – ' + sub : (wk === 'הקמות' || wk === 'לקוח עסקי') && ks ? wk + ' – ' + (cabOpen ? 'פתיחת ארונית' : ks) : wk;
   const locs = [];
   const loc = S('loc');
   if (loc === 'אחר') locs.push('אחר: ' + S('locO'));
@@ -1493,6 +1496,8 @@ function billQty(d) {
   q.cabFus = ks === 'ארונית' || wk === WK_ACT ? (Number(S('fus')) || 0) : 0;    // היתוכים בארונית (UNIGAEA: עד 4 / עד 8)
   q.tk = S('tk');
   q.cab = S('cab');
+  q.cabOpen = cabOpen ? 1 : 0;                                                   // פתיחת ארונית (אין לה עדיין סעיף חיוב)
+  q.cabWhy = S('cabWhy');                                                        // סיבה לפתיחת ארונית
   q.notesParts = [S('notes'), S('ctFor') ? 'פתיחה סגירה עבור: ' + S('ctFor') : '', S('it') === 'PPC' && S('units') ? 'יח״ד: ' + S('units') : ''];
   return q;
 }
@@ -1536,8 +1541,17 @@ const CL = () => [
 // PPC: כמות יח״ד חובה + תמונת בניין חובה; התמונה הנוספת בשלב הזה נקראת "תיבות דואר"
 const isPPC = () => S.cl === 'פנימי' && S.it === 'PPC';
 const PPC_BLD = { ...f('ph:ppc:bld', 'photo', 'צילום בניין', { show: isPPC }), grp: 'both' };
-const CAB = () => [
-  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: isPPC }), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
+// 10.12 HOT הקמות ארונית: בחירה בין התקנת ארונית (כל מה שהיה) לפתיחת ארונית (מספר, סיבה ו-3 תמונות חובה + תמונה חופשית)
+const CAB_MODES = ['התקנת ארונית', 'פתיחת ארונית'];
+const cabModeOk = () => S.ks === 'ארונית' && R().cabOpenWorks.includes(S.wk);
+const CAB_MODE = f('cabMode', 'choice', 'סוג עבודה בארונית', { o: CAB_MODES });
+const CAB_OPEN_PH = ['תמונה של עוצמת אור או נזק לפני תיקון', 'תמונה של ארונית לאחר תיקון', 'תמונה של צב״ד לאחר תיקון'];
+const CAB = () => cabModeOk() && S.cabMode !== 'התקנת ארונית' ? [
+  { title: 'פרטי ארונית', fields: [CAB_MODE, ...(S.cabMode === 'פתיחת ארונית' ? [cabNum('cab', 'מספר ארונית'), f('cabWhy', 'text', 'סיבה לפתיחת ארונית')] : [])] },
+  ...(S.cabMode === 'פתיחת ארונית' ? [{ title: 'תמונות – פתיחת ארונית', extraLbl: 'תמונה חופשית (לא חובה)', fields: PHG('cop', CAB_OPEN_PH) }, NOTES] : [])
+] : CAB_INST();
+const CAB_INST = () => [
+  { title: 'פרטי ארונית', fields: [...(cabModeOk() ? [CAB_MODE] : []), cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: isPPC }), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
   { title: 'היתוכים ומפצלים', fields: [f('fus', 'num', 'מספר היתוכים'), f('ns', 'count', 'כמות מפצלים'), f('spl', 'rows', 'מפצל', { n: 'ns', cols: [f('t', 'choice', 'סוג מפצל', { o: [...SP, 'Pigtail'] })] })] },
   { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' })] },
   { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה'), PPC_BLD] },
@@ -1609,6 +1623,7 @@ const normalizeS = () => {
   ['ph:', 'ph:pk:'].forEach(pre => Object.keys(CL_PH_OLD).forEach(o => { const a = pre + o, b = pre + CL_PH_OLD[o]; if (Array.isArray(S[a])) { if (!(Array.isArray(S[b]) && S[b].length)) S[b] = S[a]; delete S[a]; } }));
   if (!bellOk()) { if (S.loc === 'פעמון') delete S.loc; if (S.ext === 'פעמון') delete S.ext; }   // פעמון רק ב-HOT בהקמות
   if (S.loc === 'פילר' && !locPil()) { delete S.loc; delete S.locNum; }
+  if (S.ks === 'ארונית' && R().cabOpenWorks.includes(S.wk)) { if (!S.cabMode && (S.cl || S.fus || S.act)) S.cabMode = 'התקנת ארונית'; } else delete S.cabMode;
   if (S.ct === 'פתיחה סגירה') delete S.win;                    // בפתיחה סגירה אין התקנת חלון
   if (S.wk === 'תחזוקה' && S.sub === 'העתקות') S.ks = 'קלוז׳ר';   // העתקות = קלוז׳ר בלבד
   if (S.acts && S.acts.includes('החלפת פיקטל')) S.acts = S.acts.map(x => x === 'החלפת פיקטל' ? 'החלפת Pigtail' : x);
@@ -1639,7 +1654,7 @@ const stepsRaw = () => {
   ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: R().buildKinds })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
   ];
 };
-const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
+const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : st.extraLbl || 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
 
 
 /* ===== יישובים: השלמה אוטומטית (datalist) + אזהרה רכה על שם שלא ברשימה ===== */
@@ -2339,7 +2354,10 @@ window.I18N_RU = {
   // שלבים
   'פרטים ראשוניים': 'Основные данные', 'בחירת חברה': 'Выбор компании', 'סוג עבודה': 'Тип работы',
   'מיקום': 'Расположение', 'סוג קלוז׳ר': 'Тип муфты', 'היתוכים וכבלים': 'Сварки и кабели',
-  'פרטי ארונית': 'Данные шкафа', 'היתוכים ומפצלים': 'Сварки и сплиттеры', 'הפעלה': 'Активация',
+  'פרטי ארונית': 'Данные шкафа', 'סוג עבודה בארונית': 'Вид работы со шкафом', 'התקנת ארונית': 'Установка шкафа',
+  'סיבה לפתיחת ארונית': 'Причина вскрытия шкафа', 'תמונות – פתיחת ארונית': 'Фото – вскрытие шкафа', 'הקמות – פתיחת ארונית': 'Монтаж – вскрытие шкафа',
+  'תמונה של עוצמת אור או נזק לפני תיקון': 'Фото уровня сигнала или повреждения до ремонта', 'תמונה של ארונית לאחר תיקון': 'Фото шкафа после ремонта',
+  'תמונה של צב״ד לאחר תיקון': 'Фото ONT после ремонта', 'תמונה חופשית (לא חובה)': 'Свободное фото (необязательно)', 'היתוכים ומפצלים': 'Сварки и сплиттеры', 'הפעלה': 'Активация',
   'תמונות': 'Фото', 'הערות': 'Примечания', 'פרטי פנל': 'Данные панели', 'סוג תחזוקה': 'Тип обслуживания',
   'פרטי תקלה': 'Данные неисправности', 'פעולות לביצוע': 'Выполненные действия', 'פרטי הרחבה': 'Данные расширения',
   'פתיחת ארונית': 'Вскрытие шкафа', 'פתיחת קלוז׳רים': 'Вскрытие муфт', 'תמונות הפעלה': 'Фото активации',
@@ -3804,6 +3822,7 @@ function waSummary(out, gps) {
   if (ad) L.push('כתובת: ' + [ad, hn, en ? 'כניסה ' + en : ''].filter(Boolean).join(' '));
   const cab = g(/^מספר ארונית$/);
   if (cab) L.push('ארונית: ' + cab);
+  if (g(/^סוג עבודה בארונית$/) === 'פתיחת ארונית') L.push('פתיחת ארונית' + (g(/^סיבה לפתיחת ארונית$/) ? ' – סיבה: ' + g(/^סיבה לפתיחת ארונית$/) : ''));
   if (cab || g(/^מיקום ארונית$/)) {
     const cl = g(/^מיקום ארונית$/), ext = g(/^מיקום חיצוני$/), it = g(/^סוג מיקום$/);
     let p = '';
