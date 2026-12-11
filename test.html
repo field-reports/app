@@ -4288,6 +4288,8 @@ if (/(index-new|test)\.html/.test(location.pathname)) window.addEventListener('l
   setInterval(flush, 120000);
   setTimeout(flush, 8000);
   window.__reportErr = record;   // לשימוש ידני / בדיקה
+  // בדיקה: פתיחת test.html?testerr יוצרת שגיאת בדיקה אחת
+  if (/[?&]testerr\b/.test(location.search)) setTimeout(() => { record('שגיאת בדיקה ידנית – ' + new Date().toLocaleTimeString('he-IL'), ''); try { toast('נוצרה שגיאת בדיקה – תישלח לאתר הניהול'); } catch (e) {} }, 2500);
 })();
 </script>
 </body>
