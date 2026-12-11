@@ -164,7 +164,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
 <script>
 /* ===== מחלקת תחזוקת HOT (בניסיון, גרסה ראשונית) =====
    כפתור נפרד במסך הבית "תחזוקת HOT" – כל הטכנאים רואים אותו. משם נכנסים לדיווח תחזוקה ב-HOT
-   (כמו התחזוקה של IBC: תקלות / הרחבות / העתקות) + שלב "יחידות עבודה" לפי מחירון HOT.
+   – כרגע רק "יחידות עבודה" לפי מחירון HOT (+ הערות).
    בדיווח הרגיל שום דבר לא משתנה (תחזוקה ב-HOT נשארת מוסתרת שם). */
 (() => {
   try { CO_RULES.HOT.mtSubs = ['תקלות', 'הרחבות', 'העתקות']; } catch (e) {}   // משמש רק את מסלול הכפתור
@@ -204,7 +204,10 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
       const lock = (fl, v) => fl.map(x => ({ ...x, o: [v] }));
       const fixed = [...lock(take('בחירת חברה'), 'HOT'), ...lock(take('סוג עבודה'), 'תחזוקה')];
       const m = out.findIndex(s => s && s.title === 'סוג תחזוקה');
-      if (m >= 0) out[m] = { ...out[m], title: 'תחזוקת HOT', fields: [...fixed, ...out[m].fields] };
+      // 12.12: בשלב ראשון רק יחידות עבודה – בלי תקלות / הרחבות / העתקות (תמונות וסדר הדיווח ייקבעו עם מנהל הפעילות)
+      delete S.sub;
+      if (m >= 0) out[m] = { ...out[m], title: 'תחזוקת HOT', fields: fixed };
+      out = out.filter(s => s && (s.title === 'פרטים ראשוניים' || s.title === 'תחזוקת HOT'));
       // יחידות עבודה – בתוך שלב "תחזוקת HOT", נפתחות בכפתור. כמות של סעיף שנבחר מוצגת תמיד (ונכנסת לדוח)
       const uf = [];
       U.forEach(g => {
@@ -215,6 +218,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
       });
       const m2 = out.findIndex(s => s && s.title === 'תחזוקת HOT');
       if (m2 >= 0) out[m2] = { ...out[m2], fields: [...out[m2].fields, ...uf] };
+      out.push(NOTES);
       return out;
     } catch (e) { return arr; }
   };
@@ -250,7 +254,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
       let st = null; try { st = typeof i === 'number' && i >= 0 && isHotMt() ? steps()[i] : null; } catch (e) {}
       if (!st || st.title !== 'תחזוקת HOT') { if (old) old.remove(); return; }
       const groups = document.querySelectorAll('#app .field-group');
-      const after = groups[2]; if (!after) return;
+      const after = groups[1]; if (!after) return;   // אחרי "סוג עבודה"
       const n = nSel();
       const txt = S._uOpen ? '✓ סיום בחירת יחידות' + (n ? ' (' + n + ')' : '') : '🧾 יחידות עבודה' + (n ? ' · ' + n + ' נבחרו' : '');
       if (old && old.previousElementSibling === after) { if (old.textContent !== txt) old.textContent = txt; return; }
