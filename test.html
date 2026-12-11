@@ -4376,15 +4376,20 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
   start(); setInterval(paintFix, 3000);
 })();
 </script>
+<style>
+#hotmt-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:10px 0 0;padding:11px 14px;border-radius:14px;
+  border:1.5px solid #f97316;background:linear-gradient(135deg,#fff7ed,#ffedd5);color:#c2410c;font:700 15px inherit;font-family:inherit;cursor:pointer}
+#hotmt-btn:active{transform:scale(.98)}
+.dark #hotmt-btn,html.dark #hotmt-btn{background:#431407;color:#fdba74;border-color:#c2410c}
+</style>
 <script>
 /* ===== מחלקת תחזוקת HOT (בניסיון, גרסה ראשונית) =====
-   תחזוקה ב-HOT פתוחה וזהה לתחזוקה של IBC (תקלות / הרחבות / העתקות),
-   ובסוף שלב "יחידות עבודה" – סעיפי מחירון HOT מסודרים בקבוצות, עם כמות לכל סעיף שנבחר. */
+   כפתור נפרד במסך הבית "תחזוקת HOT" – כל הטכנאים רואים אותו. משם נכנסים לדיווח תחזוקה ב-HOT
+   (כמו התחזוקה של IBC: תקלות / הרחבות / העתקות) + שלב "יחידות עבודה" לפי מחירון HOT.
+   בדיווח הרגיל שום דבר לא משתנה (תחזוקה ב-HOT נשארת מוסתרת שם). */
 (() => {
-  try {
-    CO_RULES.HOT.hideWorks = [];
-    CO_RULES.HOT.mtSubs = ['תקלות', 'הרחבות', 'העתקות'];
-  } catch (e) {}
+  try { CO_RULES.HOT.mtSubs = ['תקלות', 'הרחבות', 'העתקות']; } catch (e) {}   // משמש רק את מסלול הכפתור
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תחזוקת HOT': 'Обслуживание HOT', 'יחידות עבודה': 'Рабочие единицы' }); } catch (e) {}
 
   const U = [
     { k: 'foo', t: 'פתיחת כבל, ניקוי והכנסה לקלוז׳ר', i: [
@@ -4408,10 +4413,20 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
       ['HP-32', 'הנגשת ארון – פריסת ארון הנגשה'], ['HP-33', 'תקלות רשת NOC-SP']] }
   ];
   const optOf = it => it[0] + ' · ' + it[1];
+  const isHotMt = () => S.dept === 'hotmt';
 
   window.withUnits = arr => {
     try {
-      if (!(S.co === 'HOT' && S.wk === 'תחזוקה' && S.sub)) return arr;
+      if (!isHotMt()) return arr;
+      S.co = 'HOT'; S.wk = 'תחזוקה';
+      // "בחירת חברה" + "סוג עבודה" נעולים: נכנסים לשלב "סוג תחזוקה" כשדות קבועים (כדי שיופיעו בדוח)
+      let out = arr.slice();
+      const take = t => { const k = out.findIndex(s => s && s.title === t); if (k < 0) return []; const fl = out[k].fields; out.splice(k, 1); return fl; };
+      const lock = (fl, v) => fl.map(x => ({ ...x, o: [v] }));
+      const fixed = [...lock(take('בחירת חברה'), 'HOT'), ...lock(take('סוג עבודה'), 'תחזוקה')];
+      const m = out.findIndex(s => s && s.title === 'סוג תחזוקה');
+      if (m >= 0) out[m] = { ...out[m], title: 'תחזוקת HOT', fields: [...fixed, ...out[m].fields] };
+      if (!S.sub) return out;
       const fields = [];
       U.forEach(g => {
         fields.push(f('u:' + g.k, 'multi', g.t, { o: g.i.map(optOf), opt: 1 }));
@@ -4419,13 +4434,38 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
           digits: true, show: () => (S['u:' + g.k] || []).includes(optOf(it))
         })));
       });
+      const at = out.findIndex(s => s && s.title === 'הערות');
       const step = { title: 'יחידות עבודה', fields };
-      const at = arr.findIndex(s => s && s.title === 'הערות');
-      const out = arr.slice();
       if (at >= 0) out.splice(at, 0, step); else out.push(step);
       return out;
     } catch (e) { return arr; }
   };
+
+  // כפתור "תחזוקת HOT" במסך הבית, מתחת ל"דיווח חדש"
+  let pend = false;
+  function startHotMt() {
+    if (draft && !pend) { pend = true; paintBtn(); setTimeout(() => { pend = false; paintBtn(); }, 4000); return; }
+    pend = false;
+    newRep();
+    S.dept = 'hotmt'; S.co = 'HOT'; S.wk = 'תחזוקה';
+    draw(); scrollTo(0, 0);
+  }
+  function paintBtn() {
+    try {
+      const old = document.getElementById('hotmt-btn');
+      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const anchor = document.querySelector('#app .hero-actions');
+      if (!home || !anchor) { if (old) old.remove(); return; }
+      const txt = draft && pend ? 'הטיוטה תוחלף · לחץ שוב להמשך' : '🛠️ תחזוקת HOT';
+      if (old && old.parentNode === anchor) { if (old.textContent !== txt) old.textContent = txt; return; }
+      if (old) old.remove();
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'hotmt-btn'; b.textContent = txt; b.onclick = startHotMt;
+      const main = anchor.querySelector('button.btn');
+      if (main && main.nextSibling) anchor.insertBefore(b, main.nextSibling); else anchor.appendChild(b);
+    } catch (e) {}
+  }
+  const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(paintBtn).observe(app, { childList: true }); paintBtn(); };
+  start(); setInterval(paintBtn, 2000);
 })();
 </script>
 </body>
