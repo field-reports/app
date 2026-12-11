@@ -25,6 +25,11 @@ rep('<link rel="apple-touch-icon" href="./icon-192.png', '<link rel="apple-touch
 rep("fetch('./index.html?_v=' + Date.now()", "fetch('./test.html?_v=' + Date.now()")
 rep("if (/index-new\\.html/.test(location.pathname))", "if (/(index-new|test)\\.html/.test(location.pathname))")
 
+# שינויים בקוד עצמו שנבדקים רק בגרסת הניסיון (חיפוש-והחלפה מדויק)
+rep("const steps = () => stepsRaw().map(", "const steps = () => (window.withUnits || (a => a))(stepsRaw()).map(")   # יחידות עבודה – תחזוקת HOT
+rep("    if (S.wk === 'תחזוקה' && S.co === 'HOT' && S.sub === 'העתקות') delete S.sub;   // ב-HOT אין העתקות",
+    "    /* ניסיון: תחזוקת HOT כמו IBC – כולל העתקות */")
+
 TEST_JS = """<script>
 /* גרסת ניסיון: כל דיווח שנשלח מכאן מסומן details.test = true (אתר הניהול לא סופר אותו בחיובים) */
 (() => {

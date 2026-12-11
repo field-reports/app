@@ -1635,7 +1635,7 @@ const normalizeS = () => {
     if (S.wk === 'תחזוקה' && S.sub === 'הרחבות') delete S.sub;
     if (S.acts && S.acts.includes('החלפת Pigtail')) S.acts = S.acts.filter(x => x !== 'החלפת Pigtail');
   } else {
-    if (S.wk === 'תחזוקה' && S.co === 'HOT' && S.sub === 'העתקות') delete S.sub;   // ב-HOT אין העתקות
+    /* ניסיון: תחזוקת HOT כמו IBC – כולל העתקות */
     if (S.wk === 'לקוח עסקי') S.wk = 'הקמות';
     if (S.wk === 'התקנת פנל') { S.wk = 'הקמות'; S.ks = 'התקנת פנל'; }
   }
@@ -1654,7 +1654,7 @@ const stepsRaw = () => {
   ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: R().buildKinds })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
   ];
 };
-const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : st.extraLbl || 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
+const steps = () => (window.withUnits || (a => a))(stepsRaw()).map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : st.extraLbl || 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
 
 
 /* ===== יישובים: השלמה אוטומטית (datalist) + אזהרה רכה על שם שלא ברשימה ===== */
@@ -4374,6 +4374,58 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
   }
   const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(() => paintFix()).observe(app, { childList: true }); paintFix(); };
   start(); setInterval(paintFix, 3000);
+})();
+</script>
+<script>
+/* ===== מחלקת תחזוקת HOT (בניסיון, גרסה ראשונית) =====
+   תחזוקה ב-HOT פתוחה וזהה לתחזוקה של IBC (תקלות / הרחבות / העתקות),
+   ובסוף שלב "יחידות עבודה" – סעיפי מחירון HOT מסודרים בקבוצות, עם כמות לכל סעיף שנבחר. */
+(() => {
+  try {
+    CO_RULES.HOT.hideWorks = [];
+    CO_RULES.HOT.mtSubs = ['תקלות', 'הרחבות', 'העתקות'];
+  } catch (e) {}
+
+  const U = [
+    { k: 'foo', t: 'פתיחת כבל, ניקוי והכנסה לקלוז׳ר', i: [
+      ['FOO-2', 'כבל 12 סיב'], ['FOO-4', 'כבל 36 סיב'], ['FOO-7', 'כבל 72 סיב'], ['FOO-10', 'כבל 144 סיב'], ['FOO-12', 'כבל 288 סיב']] },
+    { k: 'drop', t: 'הכנת כבל להשמטה', i: [
+      ['FOO-17', 'כבל 6 עד 144 סיב'], ['FOO-18', 'כבל 145 עד 576 סיב']] },
+    { k: 'fos', t: 'היתוכים', i: [
+      ['FOS-1', 'סיב אופטי בודד'], ['FOS-2', 'כבל 12 סיב'], ['FOS-3', 'כבל 24 סיב'], ['FOS-4', 'כבל 36 סיב'], ['FOS-7', 'כבל 72 סיב'], ['FOS-10', 'כבל 144 סיב'], ['FOS-12', 'כבל 288 סיב']] },
+    { k: 'foc', t: 'קלוז׳רים וארוניות', i: [
+      ['FOC-1', 'אספקה והתקנת קלוז׳ר 400A4 (1–48 סיב)'], ['FOC-2', 'אספקה והתקנת קלוז׳ר 400B4 (49–96 סיב)'], ['FOC-3', 'אספקה והתקנת קלוז׳ר 400D5 (96–288 סיב)'],
+      ['FOC-11', 'אספקה והתקנת ארונית 12 סיבים למקלט אופטי'], ['FOC-13', 'פתיחה וסגירה של קלוז׳ר קיים']] },
+    { k: 'pnl', t: 'פאנלים (כולל ריתוך מלא)', i: [
+      ['FOC-15', 'Patch panel 1U 24 fiber SC/APC'], ['FOC-16', 'Patch panel 2U 36 fiber SC/APC']] },
+    { k: 'foe', t: 'מפצלים ו-MUX', i: [
+      ['FOE-5', 'מפצל אופטי 1:4 עם קונקטורים'], ['FOE-6', 'מפצל אופטי 1:8 עם קונקטורים'], ['FOE-8', 'MUX CWDM']] },
+    { k: 'fot', t: 'בדיקות OTDR (1310 ו-1550, שני כיוונים)', i: [
+      ['FOT-1', 'סיב בודד'], ['FOT-2', 'כבל 12 סיב']] },
+    { k: 'hp', t: 'צוות, עוצמות ותקלות', i: [
+      ['FOC-14', 'הקפצת צוות אופטיקה (לשעה, כולל שישי ושבת)', 'שעות'],
+      ['HP-30', 'עוצמת אור – תקלות עוצמות שפתח מתקין/טכנאי'], ['HP-31', 'הרחבת ארון ראשי – מעבר לפריסה 100%'],
+      ['HP-32', 'הנגשת ארון – פריסת ארון הנגשה'], ['HP-33', 'תקלות רשת NOC-SP']] }
+  ];
+  const optOf = it => it[0] + ' · ' + it[1];
+
+  window.withUnits = arr => {
+    try {
+      if (!(S.co === 'HOT' && S.wk === 'תחזוקה' && S.sub)) return arr;
+      const fields = [];
+      U.forEach(g => {
+        fields.push(f('u:' + g.k, 'multi', g.t, { o: g.i.map(optOf), opt: 1 }));
+        g.i.forEach(it => fields.push(f('uq:' + it[0], 'num', (it[2] || 'כמות') + ' – ' + it[0], {
+          digits: true, show: () => (S['u:' + g.k] || []).includes(optOf(it))
+        })));
+      });
+      const step = { title: 'יחידות עבודה', fields };
+      const at = arr.findIndex(s => s && s.title === 'הערות');
+      const out = arr.slice();
+      if (at >= 0) out.splice(at, 0, step); else out.push(step);
+      return out;
+    } catch (e) { return arr; }
+  };
 })();
 </script>
 </body>
