@@ -4221,5 +4221,74 @@ if (/(index-new|test)\.html/.test(location.pathname)) window.addEventListener('l
   };
 })();
 </script>
+<script>
+/* ===== סבב 1 (בניסיון): דיווח שגיאות לאתר הניהול =====
+   כשמשהו נתקע אצל טכנאי – השגיאה נשמרת בטבלה app_errors ומוצגת באתר הניהול.
+   לא משנה שום התנהגות באפליקציה. בלי קליטה – נשמר במכשיר ונשלח כשחוזרת הקליטה. */
+(() => {
+  const Q_KEY = 'err_queue', MAX_Q = 30, MAX_SESSION = 25;
+  let sentThisSession = 0, disabled = false, flushing = false;
+  const seen = new Set();
+  const IGNORE = /ResizeObserver|Script error\.?$|Load failed$|NetworkError when attempting|AbortError|The user aborted|Share canceled|cancel(l)?ed/i;
+  const q = () => { try { return JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) { return []; } };
+  const save = a => { try { localStorage.setItem(Q_KEY, JSON.stringify(a.slice(-MAX_Q))); } catch (e) {} };
+  const sess = () => { try { return getSess() || {}; } catch (e) { return {}; } };
+  const ctx = () => { try { return { step: typeof i === 'number' ? i : null, co: S && S.co || null, wk: S && S.wk || null }; } catch (e) { return null; } };
+
+  function record(message, stack) {
+    try {
+      message = String(message || '').slice(0, 1800);
+      if (!message || IGNORE.test(message)) return;
+      const key = message.slice(0, 160);
+      if (seen.has(key) || sentThisSession >= MAX_SESSION) return;
+      seen.add(key); sentThisSession++;
+      const s = sess();
+      const a = q();
+      a.push({
+        created_at: new Date().toISOString(),
+        user_email: s.email || null, contractor_name: s.contractor || null,
+        app_ver: typeof APP_VER === 'string' ? APP_VER : null,
+        page: location.pathname.split('/').pop() || 'index.html',
+        message, stack: String(stack || '').slice(0, 3500),
+        ctx: ctx(), online: navigator.onLine !== false,
+        ua: navigator.userAgent.slice(0, 200)
+      });
+      save(a);
+      setTimeout(flush, 1500);
+    } catch (e) {}
+  }
+
+  async function flush() {
+    if (disabled || flushing || navigator.onLine === false) return;
+    const s = sess(); if (!s.access_token) return;   // רק משתמש מחובר שולח
+    const a = q(); if (!a.length) return;
+    flushing = true;
+    try {
+      const r = await sbFetch(SB_URL + '/rest/v1/app_errors', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(a) });
+      if (r.ok) save([]);
+      else if (r.status === 404) disabled = true;   // הטבלה עוד לא הוקמה ב-Supabase
+    } catch (e) {}
+    flushing = false;
+  }
+
+  window.addEventListener('error', e => record(e.message || (e.error && e.error.message), (e.error && e.error.stack) || (e.filename ? e.filename + ':' + e.lineno : '')));
+  window.addEventListener('unhandledrejection', e => { const r = e.reason; record(r && r.message ? r.message : String(r), r && r.stack); });
+  // תקלות שהאפליקציה כבר רושמת (שליחה / שמירה / תמונות נכשלו)
+  ['warn', 'error'].forEach(k => {
+    const orig = console[k].bind(console);
+    console[k] = (...args) => {
+      orig(...args);
+      try {
+        const txt = args.map(x => x && x.message ? x.message : typeof x === 'string' ? x : '').filter(Boolean).join(' ');
+        if (/נכשל|שגיאה|failed|error/i.test(txt)) record(txt, (args.find(x => x && x.stack) || {}).stack);
+      } catch (e) {}
+    };
+  });
+  window.addEventListener('online', () => setTimeout(flush, 3000));
+  setInterval(flush, 120000);
+  setTimeout(flush, 8000);
+  window.__reportErr = record;   // לשימוש ידני / בדיקה
+})();
+</script>
 </body>
 </html>
