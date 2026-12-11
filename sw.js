@@ -1,7 +1,7 @@
 /* UNIGAEA PWA service worker — scoped for GitHub Pages project repositories. */
 const CACHE_PREFIX = 'unigaea-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'v24';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './fiber.html'];
+const CACHE_NAME = CACHE_PREFIX + 'v25';
+const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './fiber.html', './test.html', './manifest-test.webmanifest', './icon-test-192.png', './icon-test-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
