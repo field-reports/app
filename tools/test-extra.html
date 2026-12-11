@@ -156,7 +156,9 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
 <style>
 #hotmt-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:10px 0 0;padding:11px 14px;border-radius:14px;
   border:1.5px solid #f97316;background:linear-gradient(135deg,#fff7ed,#ffedd5);color:#c2410c;font:700 15px inherit;font-family:inherit;cursor:pointer}
-#hotmt-btn:active{transform:scale(.98)}
+#hotmt-btn:active,#units-btn:active{transform:scale(.98)}
+#units-btn{display:block;width:100%;margin:6px 0 14px;padding:13px;border-radius:14px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:800 16px inherit;font-family:inherit;cursor:pointer}
+.dark #units-btn,html.dark #units-btn{background:#431407;color:#fdba74}
 .dark #hotmt-btn,html.dark #hotmt-btn{background:#431407;color:#fdba74;border-color:#c2410c}
 </style>
 <script>
@@ -203,17 +205,16 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
       const fixed = [...lock(take('בחירת חברה'), 'HOT'), ...lock(take('סוג עבודה'), 'תחזוקה')];
       const m = out.findIndex(s => s && s.title === 'סוג תחזוקה');
       if (m >= 0) out[m] = { ...out[m], title: 'תחזוקת HOT', fields: [...fixed, ...out[m].fields] };
-      if (!S.sub) return out;
-      const fields = [];
+      // יחידות עבודה – בתוך שלב "תחזוקת HOT", נפתחות בכפתור. כמות של סעיף שנבחר מוצגת תמיד (ונכנסת לדוח)
+      const uf = [];
       U.forEach(g => {
-        fields.push(f('u:' + g.k, 'multi', g.t, { o: g.i.map(optOf), opt: 1 }));
-        g.i.forEach(it => fields.push(f('uq:' + it[0], 'num', (it[2] || 'כמות') + ' – ' + it[0], {
+        uf.push(f('u:' + g.k, 'multi', g.t, { o: g.i.map(optOf), opt: 1, show: () => !!S._uOpen }));
+        g.i.forEach(it => uf.push(f('uq:' + it[0], 'num', optOf(it) + ' – ' + (it[2] || 'כמות'), {
           digits: true, show: () => (S['u:' + g.k] || []).includes(optOf(it))
         })));
       });
-      const at = out.findIndex(s => s && s.title === 'הערות');
-      const step = { title: 'יחידות עבודה', fields };
-      if (at >= 0) out.splice(at, 0, step); else out.push(step);
+      const m2 = out.findIndex(s => s && s.title === 'תחזוקת HOT');
+      if (m2 >= 0) out[m2] = { ...out[m2], fields: [...out[m2].fields, ...uf] };
       return out;
     } catch (e) { return arr; }
   };
@@ -241,7 +242,25 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
       if (main && main.nextSibling) anchor.insertBefore(b, main.nextSibling); else anchor.appendChild(b);
     } catch (e) {}
   }
-  const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(paintBtn).observe(app, { childList: true }); paintBtn(); };
-  start(); setInterval(paintBtn, 2000);
+  // כפתור "יחידות עבודה" בשלב "תחזוקת HOT" (אחרי סוג התחזוקה)
+  const nSel = () => U.reduce((n, g) => n + ((S['u:' + g.k] || []).length), 0);
+  function paintUnitsBtn() {
+    try {
+      const old = document.getElementById('units-btn');
+      let st = null; try { st = typeof i === 'number' && i >= 0 && isHotMt() ? steps()[i] : null; } catch (e) {}
+      if (!st || st.title !== 'תחזוקת HOT') { if (old) old.remove(); return; }
+      const groups = document.querySelectorAll('#app .field-group');
+      const after = groups[2]; if (!after) return;
+      const n = nSel();
+      const txt = S._uOpen ? '✓ סיום בחירת יחידות' + (n ? ' (' + n + ')' : '') : '🧾 יחידות עבודה' + (n ? ' · ' + n + ' נבחרו' : '');
+      if (old && old.previousElementSibling === after) { if (old.textContent !== txt) old.textContent = txt; return; }
+      if (old) old.remove();
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'units-btn'; b.textContent = txt;
+      b.onclick = () => { S._uOpen = !S._uOpen; draw(); setTimeout(() => { const x = document.getElementById('units-btn'); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); };
+      after.parentNode.insertBefore(b, after.nextSibling);
+    } catch (e) {}
+  }
+  const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(() => { paintBtn(); paintUnitsBtn(); }).observe(app, { childList: true, subtree: true }); paintBtn(); paintUnitsBtn(); };
+  start(); setInterval(() => { paintBtn(); paintUnitsBtn(); }, 1500);
 })();
 </script>
