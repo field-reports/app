@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.10-2';
+const APP_VER = '2026.12.12-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -4199,6 +4199,161 @@ if (/index-new\.html/.test(location.pathname)) window.addEventListener('load', (
   t.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:99998;background:#b45309;color:#fff;padding:4px 10px;border-radius:999px;font:700 12px Heebo,Arial,sans-serif;opacity:.9;pointer-events:none';
   document.body.appendChild(t);
 });
+</script>
+<script>
+/* ===== סבב 1 (עבר בדיקה 12.12): דיווח שגיאות לאתר הניהול =====
+   כשמשהו נתקע אצל טכנאי – השגיאה נשמרת בטבלה app_errors ומוצגת באתר הניהול.
+   לא משנה שום התנהגות באפליקציה. בלי קליטה – נשמר במכשיר ונשלח כשחוזרת הקליטה. */
+(() => {
+  const Q_KEY = 'err_queue', MAX_Q = 30, MAX_SESSION = 25;
+  let sentThisSession = 0, disabled = false, flushing = false;
+  const seen = new Set();
+  const IGNORE = /ResizeObserver|Script error\.?$|Load failed$|NetworkError when attempting|AbortError|The user aborted|Share canceled|cancel(l)?ed/i;
+  const q = () => { try { return JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) { return []; } };
+  const save = a => { try { localStorage.setItem(Q_KEY, JSON.stringify(a.slice(-MAX_Q))); } catch (e) {} };
+  const sess = () => { try { return getSess() || {}; } catch (e) { return {}; } };
+  const ctx = () => { try { return { step: typeof i === 'number' ? i : null, co: S && S.co || null, wk: S && S.wk || null }; } catch (e) { return null; } };
+
+  function record(message, stack) {
+    try {
+      message = String(message || '').slice(0, 1800);
+      if (!message || IGNORE.test(message)) return;
+      const key = message.slice(0, 160);
+      if (seen.has(key) || sentThisSession >= MAX_SESSION) return;
+      seen.add(key); sentThisSession++;
+      const s = sess();
+      const a = q();
+      a.push({
+        created_at: new Date().toISOString(),
+        user_email: s.email || null, contractor_name: s.contractor || null,
+        app_ver: typeof APP_VER === 'string' ? APP_VER : null,
+        page: location.pathname.split('/').pop() || 'index.html',
+        message, stack: String(stack || '').slice(0, 3500),
+        ctx: ctx(), online: navigator.onLine !== false,
+        ua: navigator.userAgent.slice(0, 200)
+      });
+      save(a);
+      setTimeout(flush, 1500);
+    } catch (e) {}
+  }
+
+  async function flush() {
+    if (disabled || flushing || navigator.onLine === false) return;
+    const s = sess(); if (!s.access_token) return;   // רק משתמש מחובר שולח
+    const a = q(); if (!a.length) return;
+    flushing = true;
+    try {
+      const r = await sbFetch(SB_URL + '/rest/v1/app_errors', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(a) });
+      if (r.ok) save([]);
+      else if (r.status === 404) disabled = true;   // הטבלה עוד לא הוקמה ב-Supabase
+    } catch (e) {}
+    flushing = false;
+  }
+
+  window.addEventListener('error', e => record(e.message || (e.error && e.error.message), (e.error && e.error.stack) || (e.filename ? e.filename + ':' + e.lineno : '')));
+  window.addEventListener('unhandledrejection', e => { const r = e.reason; record(r && r.message ? r.message : String(r), r && r.stack); });
+  // תקלות שהאפליקציה כבר רושמת (שליחה / שמירה / תמונות נכשלו)
+  ['warn', 'error'].forEach(k => {
+    const orig = console[k].bind(console);
+    console[k] = (...args) => {
+      orig(...args);
+      try {
+        const txt = args.map(x => x && x.message ? x.message : typeof x === 'string' ? x : '').filter(Boolean).join(' ');
+        if (/נכשל|שגיאה|failed|error/i.test(txt)) record(txt, (args.find(x => x && x.stack) || {}).stack);
+      } catch (e) {}
+    };
+  });
+  window.addEventListener('online', () => setTimeout(flush, 3000));
+  setInterval(flush, 120000);
+  setTimeout(flush, 8000);
+  window.__reportErr = record;   // לשימוש ידני / בדיקה
+  // בדיקה: פתיחת test.html?testerr יוצרת שגיאת בדיקה אחת
+  if (/[?&]testerr\b/.test(location.search)) setTimeout(() => { record('שגיאת בדיקה ידנית – ' + new Date().toLocaleTimeString('he-IL'), ''); try { toast('נוצרה שגיאת בדיקה – תישלח לאתר הניהול'); } catch (e) {} }, 2500);
+})();
+</script>
+<style>
+#fix-box{margin:0 0 14px;border-radius:20px;padding:14px 14px 6px;background:linear-gradient(135deg,#fff1f2,#ffe4e6);border:1px solid #fecdd3;color:#881337}
+#fix-box h3{margin:0 0 8px;font-size:17px;display:flex;align-items:center;gap:8px}
+#fix-box .fx-n{background:#e11d48;color:#fff;border-radius:999px;padding:1px 9px;font-size:13px}
+#fix-box .fx{background:#fff;border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:0 2px 8px rgba(225,29,72,.08)}
+#fix-box .fx b{display:block;color:#0f172a}#fix-box .fx small{color:#64748b}
+#fix-box .fx p{margin:6px 0;color:#9f1239;font-weight:600}
+#fix-box .fx button{width:100%;border:0;border-radius:12px;padding:11px;font:700 15px inherit;font-family:inherit;color:#fff;background:linear-gradient(135deg,#f43f5e,#e11d48)}
+html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:#fecdd3}
+</style>
+<script>
+/* ===== סבב 2 (עבר בדיקה 12.12): "הוחזרו לתיקון" + שליחה מחדש של דיווח מתוקן ===== */
+(() => {
+  try {
+    Object.assign(window.I18N_RU || (window.I18N_RU = {}), {
+      'הוחזרו לתיקון': 'Возвращено на исправление', 'פתח ותקן': 'Открыть и исправить',
+      'מה לתקן:': 'Что исправить:', 'נשלח ממכשיר אחר – אפשר לתקן רק ממנו': 'Отправлено с другого устройства – исправить можно только там',
+      'הדיווח המתוקן נשלח – חזר לאישור המנהל': 'Исправленный отчёт отправлен – снова на проверке у менеджера'
+    });
+  } catch (e) {}
+
+  // דיווח שלא אושר, תוקן ונשמר שוב: השרת דוחה "כבר קיים" → שולחים כתיקון (חוזר ל"ממתין לאישור")
+  const inner = sbFetch;
+  sbFetch = async function (url, opts) {
+    const r = await inner(url, opts);
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (r.status === 409 && m === 'POST' && /\/rest\/v1\/reports(\?|$)/.test(url) && opts.body) {
+        const b = JSON.parse(opts.body), a = b && apprMap[b.report_id];
+        if (a && a.s === 'rejected' && b.details) {
+          let det = typeof b.details === 'string' ? JSON.parse(b.details) : b.details;
+          if (/test\.html$/.test(location.pathname)) det = Object.assign({}, det, { test: true });
+          const q = await inner(SB_URL + '/rest/v1/rpc/contractor_resubmit_report', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_report_id: String(b.report_id), p_photos: typeof b.photos === 'string' ? b.photos : JSON.stringify(b.photos || []),
+              p_details: JSON.stringify(det), p_project: b.project || '', p_city: b.city || '', p_address: b.address || '', p_date: b.date || '', p_company: b.company || '' })
+          });
+          if (q.ok && (+(await q.json()) || 0) > 0) {
+            delete apprMap[b.report_id]; jset(APPR_MAP, apprMap);
+            setTimeout(() => { try { toast('הדיווח המתוקן נשלח – חזר לאישור המנהל'); } catch (e) {} }, 400);
+            return new Response(null, { status: 201 });
+          }
+        }
+      }
+    } catch (e) {}
+    return r;
+  };
+
+  // כרטיס "הוחזרו לתיקון" בראש מסך הבית
+  function paintFix() {
+    try {
+      const app = document.getElementById('app'); if (!app) return;
+      const old = document.getElementById('fix-box');
+      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const ids = Object.keys(apprMap || {}).filter(id => apprMap[id] && apprMap[id].s === 'rejected');
+      if (!home || !ids.length) { if (old) old.remove(); return; }
+      const sig = ids.join(',') + '|' + ids.map(id => apprMap[id].n).join('|');
+      if (old && old.dataset.sig === sig && old.parentNode === app) return;
+      if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'fix-box'; box.dataset.sig = sig;
+      box.innerHTML = '<h3>🔧 <span>הוחזרו לתיקון</span><span class="fx-n">' + ids.length + '</span></h3>';
+      ids.forEach(id => {
+        const w = savedWorks.find(x => x.id === id), a = apprMap[id];
+        const c = document.createElement('div'); c.className = 'fx';
+        const title = (w && w.meta && w.meta.project) || 'עבודה';
+        c.innerHTML = '<b></b><small></small>' + (a.n ? '<p></p>' : '');
+        c.querySelector('b').textContent = title;
+        c.querySelector('small').textContent = 'מזהה ' + id + (w && w.meta && w.meta.date ? ' · ' + w.meta.date : '');
+        if (a.n) c.querySelector('p').textContent = 'מה לתקן: ' + a.n;
+        if (w && w.data) {
+          const bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'פתח ותקן';
+          bt.onclick = () => { viewingWork = w; pendDelWork = false; try { history.pushState(null, ''); hd++; } catch (e) {} draw(); scrollTo(0, 0); };
+          c.appendChild(bt);
+        } else { const s = document.createElement('small'); s.style.display = 'block'; s.textContent = 'נשלח ממכשיר אחר – אפשר לתקן רק ממנו'; c.appendChild(s); }
+        box.appendChild(c);
+      });
+      const first = app.firstElementChild;
+      if (first && first.nextSibling) app.insertBefore(box, first.nextSibling); else app.prepend(box);
+    } catch (e) {}
+  }
+  const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(() => paintFix()).observe(app, { childList: true }); paintFix(); };
+  start(); setInterval(paintFix, 3000);
+})();
 </script>
 </body>
 </html>
