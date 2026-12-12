@@ -113,3 +113,128 @@
   start(); setInterval(() => { paintBtn(); paintUnitsBtn(); }, 1500);
 })();
 </script>
+<script>
+/* ===== סבב 2: מסמך הדיווח מהאפליקציה מעוצב כמו המסמך שנשמר מאתר הניהול (בניסיון) =====
+   רק המראה של עמודי הפרטים משתנה: פס כותרת כחול, טבלת פרטים וטבלת "פירוט עבודות שבוצעו".
+   לא משתנה: אילו שורות ותמונות נכנסים, שני קבצים נפרדים (ארון / הפעלה), תמונה אחת לעמוד מלא עם החותמת,
+   שם הקובץ, השיתוף, וכפתור ההורדה שנפתח רק אחרי שיתוף. */
+(() => {
+  const BLUE = '#0f4c81', INK = '#0f172a', LINE = '#cbd5e1', HEAD = '#f1f5f9', FONT = 'Arial, Helvetica, sans-serif';
+  const GEN = /^(קבלן( מבצע)?|תאריך( ביצוע)?|(בחירת )?חברה|סוג עבודה|שם פרויקט(\/מפה)?|עיר|כתובת|מספר בית)$/;
+  const isoD = v => { const m = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(String(v)); return m ? lrm(m[3] + '/' + m[2] + '/' + m[1]) : String(v == null ? '' : v); };
+  const rr = (x, a, b, w, h2, r) => { x.beginPath(); x.moveTo(a + r, b); x.lineTo(a + w - r, b); x.quadraticCurveTo(a + w, b, a + w, b + r); x.lineTo(a + w, b + h2 - r); x.quadraticCurveTo(a + w, b + h2, a + w - r, b + h2); x.lineTo(a + r, b + h2); x.quadraticCurveTo(a, b + h2, a, b + h2 - r); x.lineTo(a, b + r); x.quadraticCurveTo(a, b, a + r, b); x.closePath(); };
+
+  mkPDF = async function (out, ph, title = 'דוח ביצוע עבודה', st = {}) {
+    const W = 1190, H = 1684, M = 70, TW = W - 2 * M, C1 = Math.round(TW * 0.34), PAD = 16, LH = 34, pages = [];
+    const made = lrm(fdt(new Date())).replace(/ \d{2}:\d{2}/, '');
+    let c, x, y;
+    const np = () => {
+      c = document.createElement('canvas'); c.width = W; c.height = H;
+      x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+      x.direction = 'rtl'; x.textAlign = 'right'; y = M; pages.push(c);
+    };
+    const wrap = (t, w) => {
+      const ls = []; let l = '';
+      for (const s of String(t).split(' ')) {
+        const n = l ? l + ' ' + s : s;
+        if (x.measureText(n).width > w && l) { ls.push(l); l = s; } else l = n;
+      }
+      ls.push(l); return ls;
+    };
+    const lines = out.filter(l => String(l[1] == null ? '' : l[1]).trim() !== '');
+    const hasGrp = lines.some(l => l[2] === 'gen');
+    const gen = lines.filter(l => hasGrp ? l[2] === 'gen' : GEN.test(String(l[0]).trim()));
+    const det = lines.filter(l => !gen.includes(l));
+    const proj = (lines.find(l => /^שם פרויקט(\/מפה)?$/.test(String(l[0]).trim())) || [])[1];
+
+    // שורה בטבלה: עמודת כותרת מימין (רקע אפור), ערך משמאל
+    const row = (a, b, bold, head) => {
+      x.font = (head || bold ? 'bold ' : '') + '24px ' + FONT;
+      const la = wrap(a, C1 - 2 * PAD); x.font = (head ? 'bold ' : '') + '24px ' + FONT;
+      const lb = wrap(b, TW - C1 - 2 * PAD), rh = Math.max(la.length, lb.length) * LH + 2 * PAD - 8;
+      if (y + rh > H - M - 40) return false;
+      x.fillStyle = head ? '#e2e8f0' : HEAD; x.fillRect(W - M - C1, y, C1, rh);
+      if (head) x.fillRect(M, y, TW - C1, rh);
+      x.strokeStyle = LINE; x.lineWidth = 1.5; x.strokeRect(M, y, TW, rh); x.beginPath(); x.moveTo(W - M - C1, y); x.lineTo(W - M - C1, y + rh); x.stroke();
+      x.fillStyle = INK; x.font = (head || bold ? 'bold ' : '') + '24px ' + FONT;
+      la.forEach((t, k) => x.fillText(t, W - M - PAD, y + PAD + 22 + k * LH));
+      x.font = (head ? 'bold ' : '') + '24px ' + FONT;
+      lb.forEach((t, k) => x.fillText(t, W - M - C1 - PAD, y + PAD + 22 + k * LH));
+      y += rh; return true;
+    };
+    const table = (rows, hdr, boldKey) => {
+      if (hdr) row(hdr[0], hdr[1], true, true);
+      for (const [a, b] of rows) {
+        if (!row(String(a), isoD(b), boldKey)) { np(); y += 10; if (hdr) row(hdr[0], hdr[1], true, true); row(String(a), isoD(b), boldKey); }
+      }
+    };
+
+    np();
+    // פס כותרת כחול
+    x.font = 'bold 44px ' + FONT;
+    const h1 = wrap(proj || title, TW - 72), bh = 52 + h1.length * 54 + 52;
+    x.fillStyle = BLUE; rr(x, M, y, TW, bh, 18); x.fill();
+    x.fillStyle = 'rgba(255,255,255,0.85)'; x.font = '22px ' + FONT;
+    x.fillText('פורטל ניהול ובקרת שטח • ' + title, W - M - 36, y + 44);
+    x.fillStyle = '#fff'; x.font = 'bold 44px ' + FONT;
+    h1.forEach((t, k) => x.fillText(t, W - M - 36, y + 96 + k * 54));
+    x.fillStyle = 'rgba(255,255,255,0.9)'; x.font = '24px ' + FONT;
+    x.fillText('הופק בתאריך: ' + made, W - M - 36, y + bh - 26);
+    y += bh + 30;
+
+    table(gen);
+    if (det.length) {
+      if (y + 140 > H - M - 40) np(); else y += 34;
+      x.fillStyle = BLUE; x.font = 'bold 30px ' + FONT; x.fillText('פירוט עבודות שבוצעו', W - M, y + 30);
+      x.fillRect(M, y + 46, TW, 4); y += 66;
+      table(det, ['סעיף / פעולה', 'פירוט / כמות מדווחת'], true);
+    }
+    // שורת תחתית בעמודי הפרטים
+    const nText = pages.length;
+    pages.forEach((p, k) => {
+      const q = p.getContext('2d'); q.direction = 'rtl'; q.textAlign = 'right'; q.fillStyle = '#64748b'; q.font = '20px ' + FONT;
+      q.fillText(title + ' · הופק ' + made, W - M, H - M + 20);
+      if (nText > 1) { q.textAlign = 'left'; q.fillText((k + 1) + ' / ' + nText, M, H - M + 20); }
+    });
+
+    // עמודי התמונות – כמו קודם: תמונה אחת לעמוד מלא, עם החותמת והכיתוב
+    for (const [t, arr] of ph) {
+      for (let j = 0; j < arr.length; j++) {
+        np(); x.textAlign = 'right';
+        const PM = 18, cap = t + (arr.length > 1 ? ' (' + (j + 1) + '/' + arr.length + ')' : '');
+        let ix = W - PM, iy = PM;
+        try {
+          const m = await ld(arr[j]), maxW = W - 2 * PM, maxH = H - 2 * PM, k = Math.min(maxW / m.width, maxH / m.height), w = m.width * k, h2 = m.height * k;
+          const px = PM + (maxW - w) / 2, py = PM + (maxH - h2) / 2;
+          x.drawImage(m, px, py, w, h2);
+          ix = px + w; iy = py;
+          try { stampPhoto(x, arr[j], px, py, w, h2, out, st); } catch (e) {}
+        } catch (e) { x.fillStyle = '#000'; x.font = '24px ' + FONT; x.fillText('לא ניתן לטעון את התמונה', W - PM, PM + 100); }
+        x.font = 'bold 28px ' + FONT;
+        const cw = x.measureText(cap).width + 28;
+        x.fillStyle = 'rgba(15,76,129,0.88)'; x.fillRect(ix - cw - 10, iy + 10, cw, 46);
+        x.fillStyle = '#fff'; x.fillText(cap, ix - 24, iy + 43);
+      }
+    }
+
+    const N = pages.length, enc = new TextEncoder(), parts = [], offs = [];
+    let len = 0;
+    const add = b => { const u = typeof b === 'string' ? enc.encode(b) : b; parts.push(u); len += u.length; };
+    const obj = (n, fn) => { offs[n] = len; add(n + ' 0 obj\n'); fn(); add('\nendobj\n'); };
+    add('%PDF-1.4\n');
+    obj(1, () => add('<</Type/Catalog/Pages 2 0 R>>'));
+    obj(2, () => add('<</Type/Pages/Count ' + N + '/Kids[' + pages.map((_, k) => (5 + 3 * k) + ' 0 R').join(' ') + ']>>'));
+    pages.forEach((p, k) => {
+      const j = jpg(p), cs = 'q 595 0 0 842 0 0 cm /I Do Q';
+      obj(3 + 3 * k, () => { add('<</Type/XObject/Subtype/Image/Width ' + W + '/Height ' + H + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + j.length + '>>\nstream\n'); add(j); add('\nendstream'); });
+      obj(4 + 3 * k, () => add('<</Length ' + cs.length + '>>\nstream\n' + cs + '\nendstream'));
+      obj(5 + 3 * k, () => add('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ' + (3 + 3 * k) + ' 0 R>>>>/Contents ' + (4 + 3 * k) + ' 0 R>>'));
+    });
+    const xr = len, tot = 3 + 3 * N;
+    add('xref\n0 ' + tot + '\n0000000000 65535 f \n');
+    for (let n = 1; n < tot; n++) add(String(offs[n]).padStart(10, '0') + ' 00000 n \n');
+    add('trailer\n<</Size ' + tot + '/Root 1 0 R>>\nstartxref\n' + xr + '\n%%EOF');
+    return new Blob(parts, { type: 'application/pdf' });
+  };
+})();
+</script>
