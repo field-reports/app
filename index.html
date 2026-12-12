@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.12-1';
+const APP_VER = '2026.12.12-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -4353,6 +4353,187 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
   }
   const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(() => paintFix()).observe(app, { childList: true }); paintFix(); };
   start(); setInterval(paintFix, 3000);
+})();
+</script>
+<style>
+#myxl-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 12px;padding:12px;border-radius:14px;border:1.5px solid #16a34a;background:linear-gradient(135deg,#f0fdf4,#dcfce7);color:#15803d;font:700 15px inherit;font-family:inherit;cursor:pointer}
+.dark #myxl-btn,html.dark #myxl-btn{background:#052e16;color:#86efac;border-color:#15803d}
+#myxl-ov{position:fixed;inset:0;z-index:99995;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;direction:rtl}
+#myxl-ov .mx{width:100%;max-width:480px;background:var(--card,#fff);color:var(--tx,#000);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:mxUp .25s ease}
+@keyframes mxUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#myxl-ov h3{margin:0 0 4px;font-size:20px}#myxl-ov p{margin:0 0 14px;color:var(--tx2,#64748b);font-size:14px}
+#myxl-ov .mx-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#myxl-ov button{border:0;border-radius:14px;padding:14px 10px;font:700 15px inherit;font-family:inherit;cursor:pointer;background:var(--bg,#f1f5f9);color:var(--tx,#0f172a)}
+#myxl-ov button.on{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff}
+#myxl-ov .mx-r{display:flex;gap:8px;margin-top:10px}#myxl-ov .mx-r input{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--line,#cbd5e1);font-size:15px;direction:ltr}
+#myxl-ov .mx-go{width:100%;margin-top:14px;padding:16px;font-size:17px;color:#fff;background:linear-gradient(135deg,#22c55e,#15803d)}
+#myxl-ov .mx-x{width:100%;margin-top:8px;background:none;color:var(--tx2,#64748b)}
+</style>
+<script>
+/* ===== סבב 2 (עבר בדיקה 12.12): "העבודות שלי – אקסל" =====
+   כל טכנאי מוריד אקסל של העבודות שלו בלבד, לתקופה שהוא בוחר. כל פרטי העבודה, כל פריט בעמודה משלו. */
+(() => {
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), {
+    'העבודות שלי – אקסל': 'Мои работы – Excel', 'השבוע': 'Эта неделя', 'החודש': 'Этот месяц', 'החודש הקודם': 'Прошлый месяц',
+    'טווח תאריכים': 'Диапазон дат', 'הורדת אקסל': 'Скачать Excel', 'ביטול': 'Отмена', 'בחר תקופה. הקובץ יכלול רק את העבודות שלך.': 'Выберите период. В файле будут только ваши работы.' }); } catch (e) {}
+
+  const iso = d => d.toLocaleDateString('sv-SE');
+  function range(kind, a, b) {
+    const n = new Date(); n.setHours(12, 0, 0, 0);
+    if (kind === 'week') { const s = new Date(n); s.setDate(n.getDate() - n.getDay()); return [iso(s), iso(n)]; }   // מיום ראשון
+    if (kind === 'month') return [iso(new Date(n.getFullYear(), n.getMonth(), 1, 12)), iso(n)];
+    if (kind === 'prev') return [iso(new Date(n.getFullYear(), n.getMonth() - 1, 1, 12)), iso(new Date(n.getFullYear(), n.getMonth(), 0, 12))];
+    return [a || iso(n), b || iso(n)];
+  }
+  const loadScript = src => new Promise((res, rej) => { if (window.XLSX) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  const STATUS = { approved: 'אושר', rejected: 'לא אושר' };
+
+  async function fetchMine(a, b) {
+    const sess = getSess() || {}, out = new Map();
+    try {
+      const tok = await authToken();
+      if (tok !== SB_KEY) {
+        const sub = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
+        const or = sess.contractor ? `or=(user_id.eq.${sub},contractor_name.eq."${encodeURIComponent(sess.contractor)}")` : `user_id=eq.${sub}`;
+        const q = `${SB_URL}/rest/v1/reports?select=report_id,date,company,project,city,address,approval_status,approval_note,details&date=gte.${a}&date=lte.${b}&${or}&order=date.asc&limit=3000`;
+        let r = await fetch(q, { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
+        if (!r.ok && sess.contractor) r = await fetch(q.replace(/&or=\(.*?\)&/, '&contractor_name=eq.' + encodeURIComponent(sess.contractor) + '&'), { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
+        if (r.ok) (await r.json()).forEach(x => {
+          let d = x.details; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = {}; } }
+          out.set(String(x.report_id), { id: x.report_id, date: x.date, co: x.company, project: x.project, city: x.city, address: x.address,
+            st: STATUS[x.approval_status] || 'ממתין', note: x.approval_note || '', lines: (d && d.lines) || [] });
+        });
+      }
+    } catch (e) {}
+    // עבודות שמורות במכשיר שעוד לא הגיעו לשרת
+    (savedWorks || []).forEach(w => {
+      const m = w.meta || {}, dt = (w.data && w.data.date) || m.date || '';
+      if (out.has(String(w.id)) || !dt || dt < a || dt > b) return;
+      out.set(String(w.id), { id: w.id, date: dt, co: m.co, project: m.project, city: m.city, address: m.address,
+        st: w.sent ? 'ממתין' : 'טרם נשלח', note: '', lines: (w.lines || []).map(l => [l[0], l[1]]) });
+    });
+    return [...out.values()].sort((x, y) => String(x.date).localeCompare(String(y.date)));
+  }
+
+  async function makeXlsx(rows, a, b) {
+    const skip = new Set(['קבלן', 'קבלן מבצע', 'תאריך', 'תאריך ביצוע', 'חברה', 'שם פרויקט/מפה', 'עיר', 'כתובת']);
+    const cols = [];
+    rows.forEach(r => r.lines.forEach(l => { const k = String(l[0] || '').trim(); if (k && !skip.has(k) && !cols.includes(k)) cols.push(k); }));
+    const head = ['מזהה', 'תאריך', 'חברה', 'פרויקט / מפה', 'עיר', 'כתובת', 'סטטוס', 'הערת מנהל', ...cols];
+    const aoa = [head, ...rows.map(r => {
+      const m = new Map(); r.lines.forEach(l => { const k = String(l[0] || '').trim(); if (k) m.set(k, m.has(k) ? m.get(k) + ' | ' + l[1] : String(l[1] ?? '')); });
+      return [r.id, r.date, r.co || '', r.project || '', r.city || '', r.address || '', r.st, r.note, ...cols.map(c => m.get(c) || '')];
+    })];
+    const name = ((getSess() || {}).contractor || 'טכנאי').replace(/[\\/:*?"<>|]/g, '');
+    const fname = `העבודות שלי – ${name} – ${a} עד ${b}.xlsx`;
+    try {
+      await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js');
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = head.map((h, k) => ({ wch: k < 8 ? [10, 11, 10, 22, 12, 22, 10, 22][k] : Math.min(30, Math.max(10, h.length + 2)) }));
+      head.forEach((h, c) => { const cell = ws[XLSX.utils.encode_cell({ r: 0, c })]; if (cell) cell.s = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '15803D' } }, alignment: { horizontal: 'center', vertical: 'center', wrapText: true } }; });
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: head.length - 1 } }) };
+      const wb = XLSX.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.utils.book_append_sheet(wb, ws, 'העבודות שלי');
+      const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      return { blob: new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fname };
+    } catch (e) {
+      // בלי אינטרנט לספרייה – קובץ CSV שנפתח באקסל
+      const csv = '﻿' + aoa.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      return { blob: new Blob([csv], { type: 'text/csv;charset=utf-8' }), fname: fname.replace(/\.xlsx$/, '.csv') };
+    }
+  }
+
+  async function deliver({ blob, fname }) {
+    const file = new File([blob], fname, { type: blob.type });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: fname }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+
+  function openPicker() {
+    if (document.getElementById('myxl-ov')) return;
+    let kind = 'month';
+    const ov = document.createElement('div'); ov.id = 'myxl-ov';
+    const n = iso(new Date());
+    ov.innerHTML = `<div class="mx"><h3>📊 העבודות שלי – אקסל</h3><p>בחר תקופה. הקובץ יכלול רק את העבודות שלך.</p>
+      <div class="mx-g"><button data-k="week">השבוע</button><button data-k="month" class="on">החודש</button><button data-k="prev">החודש הקודם</button><button data-k="range">טווח תאריכים</button></div>
+      <div class="mx-r" id="mx-r" style="display:none"><input type="date" id="mx-a" value="${n.slice(0, 8)}01"><input type="date" id="mx-b" value="${n}"></div>
+      <button class="mx-go" id="mx-go">הורדת אקסל</button><button class="mx-x" id="mx-x">ביטול</button></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+    ov.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; ov.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b)); ov.querySelector('#mx-r').style.display = kind === 'range' ? 'flex' : 'none'; });
+    ov.querySelector('#mx-x').onclick = () => ov.remove();
+    ov.querySelector('#mx-go').onclick = async () => {
+      const go = ov.querySelector('#mx-go'); go.disabled = true; go.textContent = 'מכין קובץ…';
+      const [a, b] = range(kind, ov.querySelector('#mx-a').value, ov.querySelector('#mx-b').value);
+      const rows = await fetchMine(a < b ? a : b, a < b ? b : a);
+      if (!rows.length) { go.disabled = false; go.textContent = 'הורדת אקסל'; toast('אין עבודות בתקופה הזו'); return; }
+      const f = await makeXlsx(rows, a, b);
+      ov.remove();
+      await deliver(f);
+      toast('הקובץ מוכן: ' + rows.length + ' עבודות');
+    };
+  }
+
+  function paintXlBtn() {
+    try {
+      const old = document.getElementById('myxl-btn');
+      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login') && getSess();
+      const kit = [...document.querySelectorAll('#app button')].find(b => b.textContent.includes('ערכת שטח לסיבים'));
+      const holder = kit && kit.parentNode;
+      if (!home || !holder) { if (old) old.remove(); return; }
+      if (old && old.previousElementSibling === holder) return;
+      if (old) old.remove();
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'myxl-btn'; b.textContent = '📊 העבודות שלי – אקסל'; b.onclick = openPicker;
+      holder.parentNode.insertBefore(b, holder.nextSibling);
+    } catch (e) {}
+  }
+  const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(paintXlBtn).observe(app, { childList: true }); paintXlBtn(); };
+  start(); setInterval(paintXlBtn, 2000);
+})();
+</script>
+<script>
+/* ===== סבב 2 (עבר בדיקה 12.12): בדיקת איכות תמונה =====
+   אחרי צירוף תמונה: אם היא חשוכה מאוד או מטושטשת – אזהרה לטכנאי (לא חוסם, התמונה נשארת). */
+(() => {
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), {}); } catch (e) {}
+  function measure(src) {
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const W = 220, H = Math.max(1, Math.round(im.height * W / im.width));
+          const c = document.createElement('canvas'); c.width = W; c.height = H;
+          const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H);
+          const d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+          let sum = 0;
+          for (let k = 0, p = 0; k < g.length; k++, p += 4) { g[k] = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]; sum += g[k]; }
+          const mean = sum / g.length;
+          let v = 0; for (let k = 0; k < g.length; k++) v += (g[k] - mean) * (g[k] - mean);
+          const std = Math.sqrt(v / g.length);
+          let n = 0, m = 0, m2 = 0;
+          for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) {
+            const k = y * W + xx, l = 4 * g[k] - g[k - 1] - g[k + 1] - g[k - W] - g[k + W];
+            n++; const dl = l - m; m += dl / n; m2 += dl * (l - m);
+          }
+          res({ mean, std, sharp: n > 1 ? m2 / (n - 1) : 999 });
+        } catch (e) { res(null); }
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+  window.__photoQuality = measure;
+  const orig = addPhoto;
+  addPhoto = async function (p, d, file, cam, label) {
+    const before = p.length;
+    const r = await orig.apply(this, arguments);
+    if (p.length > before) measure(d).then(q => {
+      if (!q) return;
+      const why = q.mean < 40 ? 'חשוכה מאוד' : (q.sharp < 25 && q.std > 15) ? 'מטושטשת' : '';   // משטח חלק (קיר לבן וכו׳) – לא נחשב מטושטש
+      if (why) setTimeout(() => toast('⚠️ התמונה "' + (label || '') + '" נראית ' + why + '. אם אפשר – צלם שוב (התמונה נשמרה).'), 900);
+    });
+    return r;
+  };
 })();
 </script>
 </body>
