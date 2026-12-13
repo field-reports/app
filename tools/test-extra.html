@@ -5,8 +5,15 @@
 #units-btn{display:block;width:100%;margin:6px 0 14px;padding:13px;border-radius:14px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:800 16px inherit;font-family:inherit;cursor:pointer}
 .dark #units-btn,html.dark #units-btn{background:#431407;color:#fdba74}
 .dark #hotmt-btn,html.dark #hotmt-btn{background:#431407;color:#fdba74;border-color:#c2410c}
+/* מסך הבית (בניסיון, 13.12): ערכת שטח והעבודות שלי בשורה אחת, חצי-חצי. ערכת שטח בצורה של כפתורי HOT והאקסל (מסגרת צבעונית), בכחול */
+.home-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.home-row2 > button{margin:0 !important;width:100%;min-height:58px;padding:10px 8px !important;font-size:14px !important;line-height:1.25;text-align:center}
+.home-row2 > .btn.ghost{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px;border:1.5px solid #3b82f6;background:linear-gradient(135deg,#eff6ff,#dbeafe);color:#1d4ed8;font-weight:700;box-shadow:none}
+.dark .home-row2 > .btn.ghost,html.dark .home-row2 > .btn.ghost{background:#0b1e3f;color:#93c5fd;border-color:#1d4ed8}
+.home-row2 > .btn.ghost svg{flex:0 0 auto}
 </style>
 <script>
+window.HOME_ROW2 = true;
 /* ===== מחלקת תחזוקת HOT (בניסיון, גרסה ראשונית) =====
    כפתור נפרד במסך הבית "תחזוקת HOT" – כל הטכנאים רואים אותו. משם נכנסים לדיווח תחזוקה ב-HOT
    – כרגע רק "יחידות עבודה" לפי מחירון HOT (+ הערות).

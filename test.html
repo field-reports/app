@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.13-2';
+const APP_VER = '2026.12.13-3';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -4484,10 +4484,13 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
       const kit = [...document.querySelectorAll('#app button')].find(b => b.textContent.includes('ערכת שטח לסיבים'));
       const holder = kit && kit.parentNode;
       if (!home || !holder) { if (old) old.remove(); return; }
-      if (old && old.previousElementSibling === holder) return;
+      // HOME_ROW2 (בניסיון, 13.12): ערכת שטח והאקסל באותה שורה, חצי-חצי
+      const row2 = !!window.HOME_ROW2;
+      if (row2) holder.classList.add('home-row2');
+      if (old && (row2 ? old.parentNode === holder : old.previousElementSibling === holder)) return;
       if (old) old.remove();
       const b = document.createElement('button'); b.type = 'button'; b.id = 'myxl-btn'; b.textContent = '📊 העבודות שלי – אקסל'; b.onclick = openPicker;
-      holder.parentNode.insertBefore(b, holder.nextSibling);
+      if (row2) holder.appendChild(b); else holder.parentNode.insertBefore(b, holder.nextSibling);
     } catch (e) {}
   }
   const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(paintXlBtn).observe(app, { childList: true }); paintXlBtn(); };
@@ -4692,8 +4695,15 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
 #units-btn{display:block;width:100%;margin:6px 0 14px;padding:13px;border-radius:14px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:800 16px inherit;font-family:inherit;cursor:pointer}
 .dark #units-btn,html.dark #units-btn{background:#431407;color:#fdba74}
 .dark #hotmt-btn,html.dark #hotmt-btn{background:#431407;color:#fdba74;border-color:#c2410c}
+/* מסך הבית (בניסיון, 13.12): ערכת שטח והעבודות שלי בשורה אחת, חצי-חצי. ערכת שטח בצורה של כפתורי HOT והאקסל (מסגרת צבעונית), בכחול */
+.home-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.home-row2 > button{margin:0 !important;width:100%;min-height:58px;padding:10px 8px !important;font-size:14px !important;line-height:1.25;text-align:center}
+.home-row2 > .btn.ghost{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px;border:1.5px solid #3b82f6;background:linear-gradient(135deg,#eff6ff,#dbeafe);color:#1d4ed8;font-weight:700;box-shadow:none}
+.dark .home-row2 > .btn.ghost,html.dark .home-row2 > .btn.ghost{background:#0b1e3f;color:#93c5fd;border-color:#1d4ed8}
+.home-row2 > .btn.ghost svg{flex:0 0 auto}
 </style>
 <script>
+window.HOME_ROW2 = true;
 /* ===== מחלקת תחזוקת HOT (בניסיון, גרסה ראשונית) =====
    כפתור נפרד במסך הבית "תחזוקת HOT" – כל הטכנאים רואים אותו. משם נכנסים לדיווח תחזוקה ב-HOT
    – כרגע רק "יחידות עבודה" לפי מחירון HOT (+ הערות).
