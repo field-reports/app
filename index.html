@@ -1219,7 +1219,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.13-1';
+const APP_VER = '2026.12.13-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1414,6 +1414,7 @@ const CO_BASE = {
   coClNumLabel: false,                                   // הקמות קלוז׳ר: "מספר קלוז׳ר (הוט)" במקום מספר גוב/עמוד
   cableDash: false,                                      // מקף במספר כבל
   cableAlphaWorks: [],                                   // סוגי עבודה שבהם מספר כבל כולל אנגלית
+  cableLets: '',                                         // אותיות מותרות במספר כבל (חוץ מספרות ומקף)
   pillarAlpha: false,                                    // אנגלית במספר פילר של ארונית
   clWindowWorks: [],                                     // סוגי עבודה עם שאלת "התקנת חלון" בקלוז׳ר
   clExtraPhotos: {},                                     // תמונות קלוז׳ר נוספות לפי סוג עבודה
@@ -1430,7 +1431,7 @@ const CO_RULES = {
     cabLocNum: false,                                    // 9.12: בפרטי ארונית – בלי מספר עמוד/פילר/פעמון
     clPillar: true, bellWorks: ['הקמות', WK_ACT], coClNumLabel: true,
     cabOpenWorks: ['הקמות'],                             // 10.12: הקמות ארונית – התקנה או פתיחה
-    cableDash: true, cableAlphaWorks: ['ציר הזנה'], pillarAlpha: true },
+    cableDash: true, cableAlphaWorks: ['ציר הזנה'], cableLets: 'INP', pillarAlpha: true },   // 13.12: מספר כבל – ספרות, מקף ו-I N P
   UNIGAEA: { ...CO_BASE,
     works: ['לקוח עסקי', 'התקנת פנל', 'תחזוקה', 'ציר הזנה'],
     buildKinds: ['קלוז׳ר', 'ארונית'],
@@ -1533,7 +1534,7 @@ const hotClNum = () => R().coClNumLabel && S.wk === 'הקמות' && S.ks === 'ק
 const CL = () => [
   { title: 'מיקום', fields: [f('loc', 'choice', () => locPil() ? (bellOk() ? 'גוב, עמוד, פילר או פעמון' : 'גוב, עמוד או פילר') : 'גוב או עמוד', { get o() { return locPil() ? (bellOk() ? ['גוב', 'עמוד', 'פילר', 'פעמון', 'אחר'] : ['גוב', 'עמוד', 'פילר', 'אחר']) : ['גוב', 'עמוד', 'אחר']; } }), f('locNum', 'num', () => hotClNum() ? HOT_CL_LBL : 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' || S.loc === 'פילר' || S.loc === 'פעמון' || (S.loc === 'אחר' && hotClNum()) }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
   { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => R().clWindowWorks.includes(S.wk) && CT_INST.includes(S.ct) })] },
-  { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return R().cableDash; }, get alpha() { return R().cableAlphaWorks.includes(S.wk); }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
+  { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return R().cableDash; }, get alpha() { return R().cableAlphaWorks.includes(S.wk); }, get lets() { return this.alpha ? '' : R().cableLets || ''; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.lets ? 'ספרות, מקף והאותיות ' + this.lets.split('').join(' ') : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
   { title: 'תמונות', fields: PH([...CL_PH, ...(R().clExtraPhotos[S.wk] || [])]) },
   NOTES
 ];
@@ -2127,7 +2128,7 @@ function fld(x, o) {
       type: x.t === 'date' ? 'date' : 'text',
       placeholder: x.ph || '',
       ...(x.t === 'city' || x.t === 'addr' ? { autocomplete: 'off' } : {}),
-      ...(x.t === 'num' ? (x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
+      ...(x.t === 'num' ? (x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet || x.lets ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
     });
     ip.value = o[x.k] || '';
     if (x.ro) { const cn = (getSess() || {}).contractor || ''; ip.value = cn; o[x.k] = cn; ip.readOnly = true; ip.setAttribute('aria-readonly', 'true'); ip.className = 'ro-fld'; }
@@ -2136,7 +2137,9 @@ function fld(x, o) {
     if (L.firstChild) L.firstChild.append(fv);
     ip.oninput = () => {
       if (x.t === 'addr' && /\d/.test(ip.value)) ip.value = ip.value.replace(/\d/g, '');   // כתובת: בלי מספרים (מספר הבית בשדה נפרד)
-      if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
+      // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
+      if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
+      else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
       o[x.k] = ip.value;
       fv.classList.toggle('on', !!ip.value.trim());
       if (ip.value.trim()) { const g = ip.closest('.field-group'); if (g) g.classList.remove('miss'); }
