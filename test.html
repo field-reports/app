@@ -3416,6 +3416,14 @@ async function checkApprovals() {
       if (!cur || cur.s !== x.approval_status || cur.n !== (x.approval_note || '')) { apprMap[x.report_id] = { s: x.approval_status, n: x.approval_note || '' }; changed = true; }
       if (seen[x.report_id] !== key) fresh.push({ ...x, key });
     });
+    // תיקון (בניסיון, 13.12): דיווח שתוקן ונשלח שוב חוזר בשרת ל"ממתין" – מורידים אותו מ"הוחזרו לתיקון" גם אם הסימון במכשיר נשאר
+    try {
+      const rej = Object.keys(apprMap).filter(k => apprMap[k] && apprMap[k].s === 'rejected' && /^[\w-]+$/.test(k));
+      if (rej.length) {
+        const r3 = await fetch(SB_URL + '/rest/v1/reports?select=report_id,approval_status&report_id=in.(' + rej.join(',') + ')', { headers: HH });
+        if (r3.ok) (await r3.json()).forEach(x => { if (!x.approval_status && apprMap[x.report_id] && apprMap[x.report_id].s === 'rejected') { delete apprMap[x.report_id]; changed = true; } });
+      }
+    } catch (e) {}
     if (changed) { jset(APPR_MAP, apprMap); if (i < 0 && !viewingWork && !document.getElementById('appr-pop')) draw(true); }
     if (fresh.length && !document.getElementById('appr-pop')) showApprPopup(fresh);
   } catch (e) {} finally { apprBusy = false; }
