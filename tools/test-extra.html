@@ -156,3 +156,17 @@ window.HOME_ROW2 = true;
   };
 })();
 </script>
+<script>
+/* לחיצה על "עריכת עבודה" בעבודה שלא אושרה – "הוחזרו לתיקון" יורד מיד (בניסיון, 13.12).
+   אם בסוף לא נשלח תיקון – הבדיקה מול השרת מחזירה את הכרטיס תוך כ-2 דקות. */
+document.addEventListener('click', e => {
+  try {
+    const b = e.target && e.target.closest && e.target.closest('button');
+    if (!b || !viewingWork) return;
+    const t = (b.textContent || '').trim();
+    if (t !== 'עריכת עבודה' && t !== 'Редактировать') return;
+    const id = viewingWork.id;
+    if (apprMap[id] && apprMap[id].s === 'rejected') { delete apprMap[id]; jset(APPR_MAP, apprMap); }
+  } catch (err) {}
+}, true);
+</script>
