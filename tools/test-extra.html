@@ -166,7 +166,30 @@ document.addEventListener('click', e => {
     const t = (b.textContent || '').trim();
     if (t !== 'עריכת עבודה' && t !== 'Редактировать') return;
     const id = viewingWork.id;
-    if (apprMap[id] && apprMap[id].s === 'rejected') { delete apprMap[id]; jset(APPR_MAP, apprMap); }
+    if (apprMap[id] && apprMap[id].s === 'rejected') {
+      const ed = jget('fix_editing', {}); ed[id] = apprMap[id]; jset('fix_editing', ed);
+      delete apprMap[id]; jset(APPR_MAP, apprMap);
+    }
   } catch (err) {}
 }, true);
+/* בשמירת התיקון: מחזירים לרגע את סימון "לא אושר", כדי שהדיווח יישלח כתיקון (חוזר לממתין) כמו קודם */
+(() => {
+  const inner = sbFetch;
+  sbFetch = async function (url, opts) {
+    let id = null;
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (m === 'POST' && /\/rest\/v1\/reports(\?|$)/.test(url) && opts.body) {
+        const b = JSON.parse(opts.body), ed = jget('fix_editing', {});
+        if (b && ed[b.report_id]) { id = String(b.report_id); if (!apprMap[id]) apprMap[id] = ed[id]; }
+      }
+    } catch (e) {}
+    const r = await inner(url, opts);
+    if (id) try {
+      const ed = jget('fix_editing', {}); delete ed[id]; jset('fix_editing', ed);
+      if (r.ok && apprMap[id] && apprMap[id].s === 'rejected') { delete apprMap[id]; jset(APPR_MAP, apprMap); }
+    } catch (e) {}
+    return r;
+  };
+})();
 </script>
