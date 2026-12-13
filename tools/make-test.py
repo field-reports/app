@@ -42,6 +42,9 @@ rep("          h('div', { cls: 'wc-top' },\n            m.co ? h('span', { cls: 
 # "הוחזרו לתיקון" נשאר אחרי שהדיווח תוקן ונשלח שוב (בניסיון, 13.12)
 rep('      if (seen[x.report_id] !== key) fresh.push({ ...x, key });\n    });\n    if (changed) { jset(APPR_MAP', '      if (seen[x.report_id] !== key) fresh.push({ ...x, key });\n    });\n    // תיקון (בניסיון, 13.12): דיווח שתוקן ונשלח שוב חוזר בשרת ל"ממתין" – מורידים אותו מ"הוחזרו לתיקון" גם אם הסימון במכשיר נשאר\n    try {\n      const rej = Object.keys(apprMap).filter(k => apprMap[k] && apprMap[k].s === \'rejected\' && /^[\\w-]+$/.test(k));\n      if (rej.length) {\n        const r3 = await fetch(SB_URL + \'/rest/v1/reports?select=report_id,approval_status&report_id=in.(\' + rej.join(\',\') + \')\', { headers: HH });\n        if (r3.ok) (await r3.json()).forEach(x => { if (!x.approval_status && apprMap[x.report_id] && apprMap[x.report_id].s === \'rejected\') { delete apprMap[x.report_id]; changed = true; } });\n      }\n    } catch (e) {}\n    if (changed) { jset(APPR_MAP')
 
+# הודעת אישור / אי-אישור קפצה כמה פעמים (בניסיון, 13.12)
+rep('function showApprPopup(list) {\n  const x = list[0];', 'function showApprPopup(list) {\n  // ניסיון 13.12: בלי כפילויות – הודעה שכבר נלחץ עליה "הבנתי" לא קופצת שוב (גם אם בדיקה אחרת רצה במקביל)\n  { const sn = jget(APPR_SEEN, {}), u = new Set(); list = list.filter(q => sn[q.report_id] !== q.key && !u.has(q.report_id) && u.add(q.report_id)); }\n  if (!list.length || document.getElementById(\'appr-pop\')) return;\n  const x = list[0];')
+
 TEST_JS = """<script>
 /* גרסת ניסיון: כל דיווח שנשלח מכאן מסומן details.test = true (אתר הניהול לא סופר אותו בחיובים) */
 (() => {

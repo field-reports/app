@@ -3429,6 +3429,9 @@ async function checkApprovals() {
   } catch (e) {} finally { apprBusy = false; }
 }
 function showApprPopup(list) {
+  // ניסיון 13.12: בלי כפילויות – הודעה שכבר נלחץ עליה "הבנתי" לא קופצת שוב (גם אם בדיקה אחרת רצה במקביל)
+  { const sn = jget(APPR_SEEN, {}), u = new Set(); list = list.filter(q => sn[q.report_id] !== q.key && !u.has(q.report_id) && u.add(q.report_id)); }
+  if (!list.length || document.getElementById('appr-pop')) return;
   const x = list[0];
   const ok = x.approval_status === 'approved';
   const done = () => {
