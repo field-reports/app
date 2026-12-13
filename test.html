@@ -4828,5 +4828,22 @@ window.HOME_ROW2 = true;
 .wc-row .appr-tag{font-size:11px;padding:2px 7px}
 .wc-row > svg{flex:0 0 auto;color:var(--tx3)}
 </style>
+<script>
+/* "הוחזרו לתיקון" יורד מיד אחרי שליחת דיווח מתוקן (בניסיון, 13.12) – בלי לחכות לבדיקה הבאה או לפתיחה מחדש */
+(() => {
+  const inner = sbFetch;
+  sbFetch = async function (url, opts) {
+    const r = await inner(url, opts);
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if ((m === 'POST' || m === 'PATCH') && /\/rest\/v1\/reports(\?|$)/.test(url)) {
+        const run = () => { try { checkApprovals(); } catch (e) {} };
+        setTimeout(run, 1500); setTimeout(run, 6000); setTimeout(run, 15000);
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
+</script>
 </body>
 </html>
