@@ -120,3 +120,22 @@ window.HOME_ROW2 = true;
   start(); setInterval(() => { paintBtn(); paintUnitsBtn(); }, 1500);
 })();
 </script>
+<style>
+/* עבודות שמורות בשורות צרות (בניסיון, 13.12) */
+.work-list{gap:0 !important;background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--ring),var(--shadow)}
+.work-card.wc-row{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 10px !important;border-radius:0 !important;box-shadow:none !important;border:0 !important;border-bottom:0.5px solid var(--sep) !important;background:transparent}
+.work-card.wc-row:last-child{border-bottom:0 !important}
+.work-card.wc-row:active{transform:none;background:var(--fill)}
+.wc-row .wr-bar{flex:0 0 4px;align-self:stretch;min-height:36px;border-radius:3px;background:var(--ac)}
+.wc-row[data-co="HOT"] .wr-bar{background:#f97316}
+.wc-row[data-co="IBC"] .wr-bar{background:#2563eb}
+.wc-row[data-co="RIMON"] .wr-bar{background:#16a34a}
+.wc-row[data-co="UNIGAEA"] .wr-bar{background:#9333ea}
+.wc-row .wr-main{flex:1;min-width:0}
+.wc-row .wr-t{font-size:15px;font-weight:700;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc-row .wr-s{font-size:13px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.wc-row .wr-end{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto}
+.wc-row .wc-date{font-size:12px}
+.wc-row .appr-tag{font-size:11px;padding:2px 7px}
+.wc-row > svg{flex:0 0 auto;color:var(--tx3)}
+</style>

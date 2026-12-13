@@ -30,6 +30,15 @@ rep("const steps = () => stepsRaw().map(", "const steps = () => (window.withUnit
 rep("    if (S.wk === 'תחזוקה' && S.co === 'HOT' && S.sub === 'העתקות') delete S.sub;   // ב-HOT אין העתקות",
     "    /* ניסיון: תחזוקת HOT כמו IBC – כולל העתקות */")
 
+# עבודות שמורות בשורות צרות (בניסיון, 13.12) – שורה אחת לכל עבודה; לחיצה פותחת את העבודה כמו קודם (שם PDF/שיתוף/עריכה/מחיקה)
+rep("""          cls: 'work-card',
+          onclick: () => {
+            viewingWork = w;""", """          cls: 'work-card wc-row',
+          'data-co': m.co || '',
+          onclick: () => {
+            viewingWork = w;""")
+rep("          h('div', { cls: 'wc-top' },\n            m.co ? h('span', { cls: 'co-tag' }, m.co) : h('span', { cls: 'co-tag' }, 'עבודה'),\n            apprTag(w.id),\n            h('span', { cls: 'wc-date' }, ltrSpan(m.date || w.createdAt || ''))\n          ),\n          h('div', { cls: 'wc-title' }, title),\n          h('div', { cls: 'wc-sub' },\n            h('span', {}, workDesc),\n            m.address ? h('span', {}, '· ' + m.address) : null,\n            m.tk ? h('span', {}, '· טיקט #' + m.tk) : null\n          ),\n          h('div', { cls: 'wc-foot' },\n            h('div', { cls: 'wc-badges' },\n              h('span', { cls: 'mini-pill' }, svgIcon(ICONS.img, 13), pCount + ' תמונות'),\n              m.contractor ? h('span', { cls: 'mini-pill' }, m.contractor) : null\n            ),\n            h('span', { style: 'display:inline-flex;align-items:center;gap:2px;color:var(--ac);font-weight:600' },\n              'פתיחה', svgIcon(ICONS.chevLeft, 16)\n            )\n          )\n        );", "          h('span', { cls: 'wr-bar' }),\n          h('div', { cls: 'wr-main' },\n            h('div', { cls: 'wr-t' }, [m.co || 'עבודה', workDesc].join(' · ')),\n            h('div', { cls: 'wr-s' }, [m.project, m.city, m.address].filter(Boolean).join(' · ') || 'עבודה שמורה')\n          ),\n          h('div', { cls: 'wr-end' },\n            h('span', { cls: 'wc-date' }, ltrSpan(/^\\d{4}-\\d{2}-\\d{2}$/.test(m.date || '') ? m.date.slice(8, 10) + '/' + m.date.slice(5, 7) : (m.date || w.createdAt || ''))),\n            apprTag(w.id)\n          ),\n          svgIcon(ICONS.chevLeft, 18)\n        );")
+
 TEST_JS = """<script>
 /* גרסת ניסיון: כל דיווח שנשלח מכאן מסומן details.test = true (אתר הניהול לא סופר אותו בחיובים) */
 (() => {
