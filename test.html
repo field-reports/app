@@ -3635,7 +3635,7 @@ const draw = (preserveFocus = false) => {
       h('div', { cls: 'step-header' }, h('h2', {}, s.title)),
       errs.length ? h('div', { cls: 'err' }, errs.map(e => h('div', {}, '• ' + e))) : null,
       progCard(s),
-      h('div', { cls: 'card' }, s.fields.filter(x => vis(x, S)).map(x => fld(x, S))),
+      h('div', { cls: 'card' }, s.fields.filter(x => vis(x, S) && !x.hid).map(x => fld(x, S))),
       h('div', { cls: 'actions-stack sticky-next' },
         h('button', {
           cls: 'btn',
@@ -4788,9 +4788,20 @@ window.HOME_ROW2 = true;
    בדיווח הרגיל שום דבר לא משתנה (תחזוקה ב-HOT נשארת מוסתרת שם). */
 (() => {
   try { CO_RULES.HOT.mtSubs = ['תקלות', 'הרחבות', 'העתקות']; } catch (e) {}   // משמש רק את מסלול הכפתור
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תחזוקת HOT': 'Обслуживание HOT', 'יחידות עבודה': 'Рабочие единицы' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תחזוקת HOT': 'Обслуживание HOT', 'יחידות עבודה': 'Рабочие единицы',
+    'בחירת עבודה': 'Выбор работы', 'קטגוריה': 'Категория', 'סוג תקלה': 'Тип неисправности', 'סוג הרחבה': 'Тип расширения',
+    'תקלות': 'Неисправности', 'הרחבות': 'Расширения', 'צירי הזנה': 'Магистрали', 'עוצמות אור': 'Мощность сигнала',
+    'הרחבות ארון במתחם': 'Расширение шкафа на объекте', 'ציר הזנה': 'Магистраль', 'איתור תקלה': 'Поиск неисправности' }); } catch (e) {}
+
+  /* 14.12 – עץ הבחירה (בסיס): תקלות → עוצמות אור / Optical Issue ; הרחבות → הרחבות ארון במתחם / ציר הזנה ; צירי הזנה (ישר לסעיפים).
+     בכל לחצן אחרון נפתחת רשימת סעיפי המחירון. HP-30..33 הוסרו. "איתור תקלה" – ראשון, רק תחת תקלות. */
+  const ST = 'בחירת עבודה';
+  const TREE = { 'תקלות': ['עוצמות אור', 'Optical Issue'], 'הרחבות': ['הרחבות ארון במתחם', 'ציר הזנה'], 'צירי הזנה': [] };
+  const leaf = () => { const a = TREE[S.hm1]; if (!a) return false; return a.length ? a.includes(S.hm2) : true; };
 
   const U = [
+    { k: 'atk', t: 'איתור תקלה', only: () => S.hm1 === 'תקלות', i: [
+      ['', 'איתור תקלה', 'כמות', 'ATK']] },
     { k: 'foo', t: 'פתיחת כבל, ניקוי והכנסה לקלוז׳ר', i: [
       ['FOO-2', 'כבל 12 סיב'], ['FOO-4', 'כבל 36 סיב'], ['FOO-7', 'כבל 72 סיב'], ['FOO-10', 'כבל 144 סיב'], ['FOO-12', 'כבל 288 סיב']] },
     { k: 'drop', t: 'הכנת כבל להשמטה', i: [
@@ -4806,12 +4817,12 @@ window.HOME_ROW2 = true;
       ['FOE-5', 'מפצל אופטי 1:4 עם קונקטורים'], ['FOE-6', 'מפצל אופטי 1:8 עם קונקטורים'], ['FOE-8', 'MUX CWDM']] },
     { k: 'fot', t: 'בדיקות OTDR (1310 ו-1550, שני כיוונים)', i: [
       ['FOT-1', 'סיב בודד'], ['FOT-2', 'כבל 12 סיב']] },
-    { k: 'hp', t: 'צוות, עוצמות ותקלות', i: [
-      ['FOC-14', 'הקפצת צוות אופטיקה (לשעה, כולל שישי ושבת)', 'שעות'],
-      ['HP-30', 'עוצמת אור – תקלות עוצמות שפתח מתקין/טכנאי'], ['HP-31', 'הרחבת ארון ראשי – מעבר לפריסה 100%'],
-      ['HP-32', 'הנגשת ארון – פריסת ארון הנגשה'], ['HP-33', 'תקלות רשת NOC-SP']] }
+    { k: 'hp', t: 'הקפצת צוות', i: [
+      ['FOC-14', 'הקפצת צוות אופטיקה (לשעה, כולל שישי ושבת)', 'שעות']] }
   ];
-  const optOf = it => it[0] + ' · ' + it[1];
+  const optOf = it => it[0] ? it[0] + ' · ' + it[1] : it[1];
+  const keyOf = it => it[3] || it[0];
+  const gOn = g => !g.only || g.only();
   const isHotMt = () => S.dept === 'hotmt';
 
   window.withUnits = arr => {
@@ -4821,22 +4832,29 @@ window.HOME_ROW2 = true;
       // "בחירת חברה" + "סוג עבודה" נעולים: נכנסים לשלב "סוג תחזוקה" כשדות קבועים (כדי שיופיעו בדוח)
       let out = arr.slice();
       const take = t => { const k = out.findIndex(s => s && s.title === t); if (k < 0) return []; const fl = out[k].fields; out.splice(k, 1); return fl; };
-      const lock = (fl, v) => fl.map(x => ({ ...x, o: [v] }));
+      const lock = (fl, v) => fl.map(x => ({ ...x, o: [v], hid: 1 }));   // נשמרים בדוח, לא מוצגים במסך
       const fixed = [...lock(take('בחירת חברה'), 'HOT'), ...lock(take('סוג עבודה'), 'תחזוקה')];
       const m = out.findIndex(s => s && s.title === 'סוג תחזוקה');
       // 12.12: בשלב ראשון רק יחידות עבודה – בלי תקלות / הרחבות / העתקות (תמונות וסדר הדיווח ייקבעו עם מנהל הפעילות)
       delete S.sub;
-      if (m >= 0) out[m] = { ...out[m], title: 'תחזוקת HOT', fields: fixed };
-      out = out.filter(s => s && (s.title === 'פרטים ראשוניים' || s.title === 'תחזוקת HOT'));
+      if (S.hm2 && !(TREE[S.hm1] || []).includes(S.hm2)) delete S.hm2;
+      const tree = [
+        f('hm1', 'choice', 'קטגוריה', { o: Object.keys(TREE) }),
+        f('hm2', 'choice', () => S.hm1 === 'תקלות' ? 'סוג תקלה' : 'סוג הרחבה', { o: [], show: () => !!(TREE[S.hm1] || []).length })
+      ];
+      tree[1] = { ...tree[1], get o() { return TREE[S.hm1] || []; } };
+      if (m >= 0) out[m] = { ...out[m], title: ST, fields: [...fixed, ...tree] };
+      out = out.filter(s => s && (s.title === 'פרטים ראשוניים' || s.title === ST));
       // יחידות עבודה – בתוך שלב "תחזוקת HOT", נפתחות בכפתור. כמות של סעיף שנבחר מוצגת תמיד (ונכנסת לדוח)
       const uf = [];
       U.forEach(g => {
-        uf.push(f('u:' + g.k, 'multi', g.t, { o: g.i.map(optOf), opt: 1, show: () => !!S._uOpen }));
-        g.i.forEach(it => uf.push(f('uq:' + it[0], 'num', optOf(it) + ' – ' + (it[2] || 'כמות'), {
-          digits: true, show: () => (S['u:' + g.k] || []).includes(optOf(it))
+        if (!gOn(g)) delete S['u:' + g.k];
+        uf.push(f('u:' + g.k, 'multi', g.t, { o: g.i.map(optOf), opt: 1, show: () => !!S._uOpen && leaf() && gOn(g) }));
+        g.i.forEach(it => uf.push(f('uq:' + keyOf(it), 'num', optOf(it) + ' – ' + (it[2] || 'כמות'), {
+          digits: true, show: () => leaf() && gOn(g) && (S['u:' + g.k] || []).includes(optOf(it))
         })));
       });
-      const m2 = out.findIndex(s => s && s.title === 'תחזוקת HOT');
+      const m2 = out.findIndex(s => s && s.title === ST);
       if (m2 >= 0) out[m2] = { ...out[m2], fields: [...out[m2].fields, ...uf] };
       out.push(NOTES);
       return out;
@@ -4872,9 +4890,9 @@ window.HOME_ROW2 = true;
     try {
       const old = document.getElementById('units-btn');
       let st = null; try { st = typeof i === 'number' && i >= 0 && isHotMt() ? steps()[i] : null; } catch (e) {}
-      if (!st || st.title !== 'תחזוקת HOT') { if (old) old.remove(); return; }
+      if (!st || st.title !== ST || !leaf()) { if (old) old.remove(); return; }
       const groups = document.querySelectorAll('#app .field-group');
-      const after = groups[1]; if (!after) return;   // אחרי "סוג עבודה"
+      const after = groups[(TREE[S.hm1] || []).length ? 1 : 0]; if (!after) return;   // אחרי הלחצן האחרון בעץ
       const n = nSel();
       const txt = S._uOpen ? '✓ סיום בחירת יחידות' + (n ? ' (' + n + ')' : '') : '🧾 יחידות עבודה' + (n ? ' · ' + n + ' נבחרו' : '');
       if (old && old.previousElementSibling === after) { if (old.textContent !== txt) old.textContent = txt; return; }
