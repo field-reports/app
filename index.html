@@ -1202,6 +1202,23 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 .msg-h{font-size:18px;font-weight:800;margin-bottom:10px}
 .msg-b{white-space:pre-wrap;line-height:1.6;margin-bottom:16px;font-size:15px}
 .msg-box .btn{width:100%}
+/* עבודות שמורות בשורות צרות (14.12) */
+.work-list{gap:0 !important;background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--ring),var(--shadow)}
+.work-card.wc-row{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 10px !important;border-radius:0 !important;box-shadow:none !important;border:0 !important;border-bottom:0.5px solid var(--sep) !important;background:transparent}
+.work-card.wc-row:last-child{border-bottom:0 !important}
+.work-card.wc-row:active{transform:none;background:var(--fill)}
+.wc-row .wr-bar{flex:0 0 4px;align-self:stretch;min-height:36px;border-radius:3px;background:var(--ac)}
+.wc-row[data-co="HOT"] .wr-bar{background:#f97316}
+.wc-row[data-co="IBC"] .wr-bar{background:#2563eb}
+.wc-row[data-co="RIMON"] .wr-bar{background:#16a34a}
+.wc-row[data-co="UNIGAEA"] .wr-bar{background:#9333ea}
+.wc-row .wr-main{flex:1;min-width:0}
+.wc-row .wr-t{font-size:15px;font-weight:700;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc-row .wr-s{font-size:13px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.wc-row .wr-end{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto}
+.wc-row .wc-date{font-size:12px}
+.wc-row .appr-tag{font-size:11px;padding:2px 7px}
+.wc-row > svg{flex:0 0 auto;color:var(--tx3)}
 </style>
 </head>
 <body>
@@ -1219,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.14-1';
+const APP_VER = '2026.12.14-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -3351,7 +3368,8 @@ function savedWorksSection() {
         const pCount = w.photoCount || 0;
 
         return h('div', {
-          cls: 'work-card',
+          cls: 'work-card wc-row',
+          'data-co': m.co || '',
           onclick: () => {
             viewingWork = w;
             pendDelWork = false;
@@ -3360,26 +3378,16 @@ function savedWorksSection() {
             scrollTo(0, 0);
           }
         },
-          h('div', { cls: 'wc-top' },
-            m.co ? h('span', { cls: 'co-tag' }, m.co) : h('span', { cls: 'co-tag' }, 'עבודה'),
-            apprTag(w.id),
-            h('span', { cls: 'wc-date' }, ltrSpan(m.date || w.createdAt || ''))
+          h('span', { cls: 'wr-bar' }),
+          h('div', { cls: 'wr-main' },
+            h('div', { cls: 'wr-t' }, [m.co || 'עבודה', workDesc].join(' · ')),
+            h('div', { cls: 'wr-s' }, [m.project, m.city, m.address].filter(Boolean).join(' · ') || 'עבודה שמורה')
           ),
-          h('div', { cls: 'wc-title' }, title),
-          h('div', { cls: 'wc-sub' },
-            h('span', {}, workDesc),
-            m.address ? h('span', {}, '· ' + m.address) : null,
-            m.tk ? h('span', {}, '· טיקט #' + m.tk) : null
+          h('div', { cls: 'wr-end' },
+            h('span', { cls: 'wc-date' }, ltrSpan(/^\d{4}-\d{2}-\d{2}$/.test(m.date || '') ? m.date.slice(8, 10) + '/' + m.date.slice(5, 7) : (m.date || w.createdAt || ''))),
+            apprTag(w.id)
           ),
-          h('div', { cls: 'wc-foot' },
-            h('div', { cls: 'wc-badges' },
-              h('span', { cls: 'mini-pill' }, svgIcon(ICONS.img, 13), pCount + ' תמונות'),
-              m.contractor ? h('span', { cls: 'mini-pill' }, m.contractor) : null
-            ),
-            h('span', { style: 'display:inline-flex;align-items:center;gap:2px;color:var(--ac);font-weight:600' },
-              'פתיחה', svgIcon(ICONS.chevLeft, 16)
-            )
-          )
+          svgIcon(ICONS.chevLeft, 18)
         );
       })
     )
