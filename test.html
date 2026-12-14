@@ -2152,8 +2152,12 @@ function fld(x, o) {
     const fv = svgIcon(ICONS.check, 14);
     fv.setAttribute('class', 'fv' + (String(o[x.k] || '').trim() ? ' on' : ''));
     if (L.firstChild) L.firstChild.append(fv);
+    const pjUp = () => x.k === 'project' && o.co === 'HOT' && o.dept !== 'hotmt';
+    if (pjUp()) { ip.setAttribute('autocapitalize', 'characters'); if (/[a-z]/.test(ip.value)) { ip.value = ip.value.toUpperCase(); o[x.k] = ip.value; } }
     ip.oninput = () => {
       if (x.t === 'addr' && /\d/.test(ip.value)) ip.value = ip.value.replace(/\d/g, '');   // כתובת: בלי מספרים (מספר הבית בשדה נפרד)
+      // 14.12: HOT אופטיקה – בשם הפרויקט אין אותיות קטנות באנגלית (הופכות לגדולות), כל השאר כרגיל
+      if (pjUp() && /[a-z]/.test(ip.value)) { const p0 = ip.selectionStart, p1 = ip.selectionEnd; ip.value = ip.value.toUpperCase(); try { ip.setSelectionRange(p0, p1); } catch (e) {} }
       // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
       if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
       else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP.-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
