@@ -86,6 +86,8 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const target = new URL((event.notification.data && event.notification.data.url) || './', self.registration.scope).href;
   event.waitUntil((async () => {
+    // 15.12: התראה למנהל (סיכום בוקר / ערב, אקסל, איפוס סיסמה) – נפתחת באתר הניהול, לא באפליקציה
+    if (!target.startsWith(self.registration.scope)) { if (self.clients.openWindow) await self.clients.openWindow(target); return; }
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of list) { if ('focus' in c) { try { await c.focus(); return; } catch (e) {} } }
     if (self.clients.openWindow) await self.clients.openWindow(target);
