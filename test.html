@@ -2153,10 +2153,15 @@ function fld(x, o) {
     fv.setAttribute('class', 'fv' + (String(o[x.k] || '').trim() ? ' on' : ''));
     if (L.firstChild) L.firstChild.append(fv);
     const pjUp = () => x.k === 'project' && o.co === 'HOT' && o.dept !== 'hotmt';
+    // 14.12: תחזוקת HOT – "מתחם" רק אותיות גדולות באנגלית, מספרים ומקף
+    const mtPj = () => x.k === 'project' && o.dept === 'hotmt';
+    const mtFix = v => String(v || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (mtPj()) { ip.setAttribute('autocapitalize', 'characters'); ip.setAttribute('autocorrect', 'off'); ip.setAttribute('spellcheck', 'false'); ip.dir = 'ltr'; ip.placeholder = 'אותיות באנגלית, מספרים ומקף'; if (ip.value !== mtFix(ip.value)) { ip.value = mtFix(ip.value); o[x.k] = ip.value; } }
     if (pjUp()) { ip.setAttribute('autocapitalize', 'characters'); if (/[a-z]/.test(ip.value)) { ip.value = ip.value.toUpperCase(); o[x.k] = ip.value; } }
     ip.oninput = () => {
       if (x.t === 'addr' && /\d/.test(ip.value)) ip.value = ip.value.replace(/\d/g, '');   // כתובת: בלי מספרים (מספר הבית בשדה נפרד)
       // 14.12: HOT אופטיקה – בשם הפרויקט אין אותיות קטנות באנגלית (הופכות לגדולות), כל השאר כרגיל
+      if (mtPj() && ip.value !== mtFix(ip.value)) { const p0 = ip.selectionStart, fx = mtFix(ip.value), lost = ip.value.length - fx.length; ip.value = fx; try { const c = Math.max(0, (p0 || 0) - lost); ip.setSelectionRange(c, c); } catch (e) {} }
       if (pjUp() && /[a-z]/.test(ip.value)) { const p0 = ip.selectionStart, p1 = ip.selectionEnd; ip.value = ip.value.toUpperCase(); try { ip.setSelectionRange(p0, p1); } catch (e) {} }
       // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
       if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
