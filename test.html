@@ -2348,7 +2348,8 @@ async function loadProfile() {
     if (!cur || tok === SB_KEY) return true;
     const sub = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
     const hd2 = { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } };
-    let r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name,lang&id=eq.' + encodeURIComponent(sub), hd2);   // lang – שפת ממשק (אם העמודה קיימת)
+    let r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name,lang,hot_mt&id=eq.' + encodeURIComponent(sub), hd2);   // hot_mt – פיילוט תחזוקת HOT (14.12)
+    if (!r.ok) r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name,lang&id=eq.' + encodeURIComponent(sub), hd2);   // lang – שפת ממשק (אם העמודה קיימת)
     if (!r.ok) r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name&id=eq.' + encodeURIComponent(sub), hd2);
     if (!r.ok) r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role&id=eq.' + encodeURIComponent(sub), hd2);   // עמודת שם מלא עוד לא קיימת
     if (!r.ok) return true;
@@ -2360,6 +2361,7 @@ async function loadProfile() {
     cur.fullName = (j[0] && j[0].full_name) || '';
     const prevLang = cur.lang || 'he';
     cur.lang = (j[0] && j[0].lang) || 'he';
+    cur.hotMt = !!(j[0] && j[0].hot_mt);   // 14.12 רק משתמשי הפיילוט רואים "תחזוקת HOT"
     setSess(cur);
     if (cur.lang !== prevLang) { if (cur.lang === 'ru') I18N.on(); else location.reload(); }
   } catch (e) {}
@@ -4886,7 +4888,8 @@ window.HOME_ROW2 = true;
   function paintBtn() {
     try {
       const old = document.getElementById('hotmt-btn');
-      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      let pilot = false; try { pilot = !!(getSess() || {}).hotMt; } catch (e) {}   // 14.12 פיילוט – רק משתמשים מסומנים באתר הניהול
+      const home = pilot && typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
       const anchor = document.querySelector('#app .hero-actions');
       if (!home || !anchor) { if (old) old.remove(); return; }
       const txt = draft && pend ? 'הטיוטה תוחלף · לחץ שוב להמשך' : '🛠️ תחזוקת HOT';
