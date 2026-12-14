@@ -2883,7 +2883,7 @@ async function _saveWorkRecord(out, ph) {
       body: JSON.stringify(body)
     });
 
-    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S) } });
+    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
 
     let supResponse = await postReport(detailsPayload);
     if (!supResponse.ok) {
