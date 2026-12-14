@@ -3039,7 +3039,7 @@ function summary() {
     scrollTo(0, 0);
   };
   const body = () => [
-    h('div', { cls: 'card' }, out.map(([a, b]) => {
+    h('div', { cls: 'card' }, out.filter(l => !PHCNT(l)).map(([a, b]) => {
       const k = stepOf.get(a);
       return h('div', { cls: 'ln' + (k !== undefined ? ' tap' : ''), ...(k !== undefined ? { onclick: () => jump(k) } : {}) }, h('span', {}, a), h('span', {}, String(b)));
     })),
@@ -3302,7 +3302,7 @@ function savedWorkDetail(w) {
       h('div', { cls: 'step-sub' }, 'מזהה ' + w.id + ' · נשמר ב-', ltrSpan(w.updatedAt || w.createdAt))
     ),
     apprMap[w.id] && apprMap[w.id].s ? h('div', { cls: 'card' }, h('div', { cls: 'lb' }, apprMap[w.id].s === 'approved' ? '✓ אושר על ידי המנהל' : '✕ לא אושר – יש לתקן'), apprMap[w.id].n ? h('div', {}, apprMap[w.id].n) : null) : null,
-    h('div', { cls: 'card' }, out.map(([a, b]) => h('div', { cls: 'ln' }, h('span', {}, a), h('span', {}, String(b))))),
+    h('div', { cls: 'card' }, out.filter(l => !PHCNT(l)).map(([a, b]) => h('div', { cls: 'ln' }, h('span', {}, a), h('span', {}, String(b))))),
     ...ph.map(([t, a]) => h('div', { cls: 'card' },
       h('div', { cls: 'lb' }, t),
       h('div', { cls: 'th', style: 'margin-bottom:0' }, a.map(d =>
