@@ -2696,7 +2696,11 @@ async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
           const publicUrl = `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}`;
           uploadedPhotos.push({ category, url: publicUrl });
         } else {
-          console.error('שגיאה בהעלאת תמונה ל-Storage:', await upRes.text());
+          const errTxt = await upRes.text().catch(() => '');
+          // 14.12: התמונה כבר בשרת (שליחה כפולה באותו רגע) – מצרפים אותה לדיווח במקום לדלג עליה
+          if (upRes.status === 409 || /KeyAlreadyExists|"Duplicate"|"statusCode":"409"/.test(errTxt)) {
+            uploadedPhotos.push({ category, url: `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}` });
+          } else console.error('שגיאה בהעלאת תמונה ל-Storage:', errTxt);
         }
       } catch (err) {
         console.error('שגיאה בעיבוד או העלאת תמונה:', err);
@@ -4063,7 +4067,8 @@ const flash = () => {
 const wd = () => {
   if (i >= 0 && !saved && !viewingWork && Object.keys(S).length > 1) {
     draft = { S: JSON.parse(JSON.stringify(S)), i, t: Date.now() };
-    idb('put', 'draft', draft).catch(e => console.warn('Draft IndexedDB save failed:', e));
+    // 14.12: באייפון השמירה נקטעת כשעוברים למצלמה / וואטסאפ – מנסים שוב (עד 3 פעמים), ורק אז נרשמת שגיאה
+    { const dd = draft; (async () => { for (let a = 0; ; a++) { try { if (draft !== dd) return; await idb('put', 'draft', dd); return; } catch (e) { if (a >= 2) { console.warn('Draft IndexedDB save failed:', e); return; } await new Promise(r => setTimeout(r, 700 * (a + 1))); } } })(); }
     try { localStorage.setItem('draft', JSON.stringify(draft)); } catch (e) {}
     lastDraftAt = Date.now(); paintAuto();
     flash();
@@ -4247,7 +4252,7 @@ if (/(index-new|test)\.html/.test(location.pathname)) window.addEventListener('l
   const Q_KEY = 'err_queue', MAX_Q = 30, MAX_SESSION = 25;
   let sentThisSession = 0, disabled = false, flushing = false;
   const seen = new Set();
-  const IGNORE = /ResizeObserver|Script error\.?$|Load failed$|NetworkError when attempting|AbortError|The user aborted|Share canceled|cancel(l)?ed/i;
+  const IGNORE = /__firefox__|ResizeObserver|Script error\.?$|Load failed$|NetworkError when attempting|AbortError|The user aborted|Share canceled|cancel(l)?ed/i;
   const q = () => { try { return JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) { return []; } };
   const save = a => { try { localStorage.setItem(Q_KEY, JSON.stringify(a.slice(-MAX_Q))); } catch (e) {} };
   const sess = () => { try { return getSess() || {}; } catch (e) { return {}; } };
