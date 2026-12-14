@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.14-2';
+const APP_VER = '2026.12.14-3';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -3438,7 +3438,12 @@ async function checkApprovals() {
       const rej = Object.keys(apprMap).filter(k => apprMap[k] && apprMap[k].s === 'rejected' && /^[\w-]+$/.test(k));
       if (rej.length) {
         const r3 = await fetch(SB_URL + '/rest/v1/reports?select=report_id,approval_status&report_id=in.(' + rej.join(',') + ')', { headers: HH });
-        if (r3.ok) (await r3.json()).forEach(x => { if (!x.approval_status && apprMap[x.report_id] && apprMap[x.report_id].s === 'rejected') { delete apprMap[x.report_id]; changed = true; } });
+        if (r3.ok) {
+          const got = await r3.json(), have = new Set(got.map(x => x.report_id));
+          got.forEach(x => { if (!x.approval_status && apprMap[x.report_id] && apprMap[x.report_id].s === 'rejected') { delete apprMap[x.report_id]; changed = true; } });
+          // 14.12: דיווח שהמנהל מחק מהאתר – יורד גם מ"הוחזרו לתיקון"
+          rej.forEach(k => { if (!have.has(k)) { delete apprMap[k]; changed = true; } });
+        }
       }
     } catch (e) {}
     if (changed) { jset(APPR_MAP, apprMap); if (i < 0 && !viewingWork && !document.getElementById('appr-pop')) draw(true); }
