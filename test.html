@@ -2385,7 +2385,7 @@ window.I18N_RU = {
   'פתיחת ארונית': 'Вскрытие шкафа', 'פתיחת קלוז׳רים': 'Вскрытие муфт', 'תמונות הפעלה': 'Фото активации',
   'תמונות וקבצים': 'Фото и файлы', 'תמונות – פתיחת קלוז׳רים': 'Фото – вскрытие муфт', 'תמונות – ': 'Фото – ',
   // פרטים ראשוניים
-  'קבלן מבצע': 'Подрядчик', 'תאריך ביצוע': 'Дата выполнения', 'שם פרויקט/מפה': 'Проект / карта',
+  'קבלן מבצע': 'Подрядчик', 'תאריך ביצוע': 'Дата выполнения', 'שם פרויקט/מפה': 'Проект / карта', 'מתחם': 'Комплекс',
   'עיר': 'Город', 'כתובת': 'Адрес', 'מספר בית': 'Номер дома', 'למשל 10 או 10א': 'например 10 или 10א', 'חברה': 'Компания',
   // סוגי עבודה
   'הקמות': 'Монтаж', 'לקוח עסקי': 'Бизнес-клиент', 'תחזוקה': 'Обслуживание', 'ציר הזנה': 'Магистраль (фидер)',
@@ -3845,7 +3845,7 @@ function waSummary(out, gps) {
   const g = re => (out.find(l => re.test(l[0])) || [])[1];
   const L = [];
   const hn = g(/^מספר בית$/), en = g(/^כניסה$/);
-  const pj = g(/^שם פרויקט(\/מפה)?$/), city = g(/^עיר$/), ad = g(/^כתובת$/);
+  const pj = g(/^(שם פרויקט(\/מפה)?|מתחם)$/), city = g(/^עיר$/), ad = g(/^כתובת$/);
   if (pj) L.push('פרויקט: ' + pj);
   if (city) L.push('עיר: ' + city);
   if (ad) L.push('כתובת: ' + [ad, hn, en ? 'כניסה ' + en : ''].filter(Boolean).join(' '));
@@ -3875,7 +3875,7 @@ function waName(out, fallback) {
   const hn = g(/^מספר בית$/), loc = out.find(l => /^מספר (גוב|עמוד|פילר|פעמון|קלוז׳ר \(הוט\))$/.test(l[0])), cab = g(/^מספר ארונית$/);
   const cls = out.filter(l => /^קלוז׳ר \d+$/.test(l[0])).map(l => ((l[1] || '').match(/מספר קלוז׳ר: ([^·]+)/) || [])[1]).filter(Boolean).map(x => x.trim());
   const act = out.some(l => /הפעלה/.test(l[0]) && /^כולל/.test(l[1]) && !/^צילום|תמונ/.test(l[0]));
-  const parts = [g(/^שם פרויקט(\/מפה)?$/), g(/^עיר$/), [g(/^כתובת$/), hn].filter(Boolean).join(' '),
+  const parts = [g(/^(שם פרויקט(\/מפה)?|מתחם)$/), g(/^עיר$/), [g(/^כתובת$/), hn].filter(Boolean).join(' '),
     cab ? 'ארונית ' + cab : '', loc ? locTxt(loc) : '', cls.length ? 'קלוז׳ר ' + cls.join(',') : '', act ? 'הפעלה' : '', g(/^תאריך ביצוע$/)]
     .map(x => String(x || '').trim()).filter(Boolean);
   const n = parts.join(' - ').replace(/"/g, '״').replace(/[^\u0590-\u05FFA-Za-z0-9 \-_.,()'׳״]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -4445,7 +4445,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
   }
 
   async function makeXlsx(rows, a, b) {
-    const skip = new Set(['קבלן', 'קבלן מבצע', 'תאריך', 'תאריך ביצוע', 'חברה', 'שם פרויקט/מפה', 'עיר', 'כתובת']);
+    const skip = new Set(['קבלן', 'קבלן מבצע', 'תאריך', 'תאריך ביצוע', 'חברה', 'שם פרויקט/מפה', 'מתחם', 'עיר', 'כתובת']);
     const cols = [];
     rows.forEach(r => r.lines.forEach(l => { const k = String(l[0] || '').trim(); if (k && !skip.has(k) && !cols.includes(k)) cols.push(k); }));
     const head = ['מזהה', 'תאריך', 'חברה', 'פרויקט / מפה', 'עיר', 'כתובת', 'סטטוס', 'הערת מנהל', ...cols];
@@ -4575,7 +4575,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
    שם הקובץ, השיתוף, וכפתור ההורדה שנפתח רק אחרי שיתוף. */
 (() => {
   const BLUE = '#0f4c81', INK = '#0f172a', LINE = '#cbd5e1', HEAD = '#f1f5f9', FONT = 'Arial, Helvetica, sans-serif';
-  const GEN = /^(קבלן( מבצע)?|תאריך( ביצוע)?|(בחירת )?חברה|סוג עבודה|שם פרויקט(\/מפה)?|עיר|כתובת|מספר בית)$/;
+  const GEN = /^(קבלן( מבצע)?|תאריך( ביצוע)?|(בחירת )?חברה|סוג עבודה|שם פרויקט(\/מפה)?|מתחם|עיר|כתובת|מספר בית)$/;
   const isoD = v => { const m = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(String(v)); return m ? lrm(m[3] + '/' + m[2] + '/' + m[1]) : String(v == null ? '' : v); };
   const rr = (x, a, b, w, h2, r) => { x.beginPath(); x.moveTo(a + r, b); x.lineTo(a + w - r, b); x.quadraticCurveTo(a + w, b, a + w, b + r); x.lineTo(a + w, b + h2 - r); x.quadraticCurveTo(a + w, b + h2, a + w - r, b + h2); x.lineTo(a + r, b + h2); x.quadraticCurveTo(a, b + h2, a, b + h2 - r); x.lineTo(a, b + r); x.quadraticCurveTo(a, b, a + r, b); x.closePath(); };
 
@@ -4600,7 +4600,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
     const hasGrp = lines.some(l => l[2] === 'gen');
     const gen = lines.filter(l => hasGrp ? l[2] === 'gen' : GEN.test(String(l[0]).trim()));
     const det = lines.filter(l => !gen.includes(l));
-    const proj = (lines.find(l => /^שם פרויקט(\/מפה)?$/.test(String(l[0]).trim())) || [])[1];
+    const proj = (lines.find(l => /^(שם פרויקט(\/מפה)?|מתחם)$/.test(String(l[0]).trim())) || [])[1];
 
     // שורה בטבלה: עמודת כותרת מימין (רקע אפור), ערך משמאל
     const row = (a, b, bold, head) => {
@@ -4847,6 +4847,8 @@ window.HOME_ROW2 = true;
       tree[1] = { ...tree[1], get o() { return TREE[S.hm1] || []; } };
       if (m >= 0) out[m] = { ...out[m], title: ST, fields: [...fixed, ...tree] };
       out = out.filter(s => s && (s.title === 'פרטים ראשוניים' || s.title === ST));
+      // 14.12: בתחזוקת HOT בלבד – "שם פרויקט/מפה" נקרא "מתחם" (השדה עצמו נשאר project)
+      out = out.map(s => s && s.title === 'פרטים ראשוניים' ? { ...s, fields: s.fields.map(x => x.k === 'project' ? { ...x, l: 'מתחם' } : x) } : s);
       // יחידות עבודה – בתוך שלב "תחזוקת HOT", נפתחות בכפתור. כמות של סעיף שנבחר מוצגת תמיד (ונכנסת לדוח)
       const uf = [];
       U.forEach(g => {
