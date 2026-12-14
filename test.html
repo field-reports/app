@@ -1504,7 +1504,7 @@ function billQty(d) {
 }
 /* ==/SHARED:rules== */
 const R = () => CO_RULES[S.co] || CO_BASE;               // החוקים של החברה שנבחרה (לפני בחירה – BASE)
-const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), scan: true, get opt() { return !R().cabNumRequired; }, get dash() { return R().cabNumDash && S.wk !== 'תחזוקה'; }, get pLet() { return R().cabNumP; }, get ph() { return this.dash ? 'ספרות, האות P ומקף (-)' : this.pLet ? 'ספרות והאות P' : ''; } });
+const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), scan: true, get opt() { return !R().cabNumRequired; }, get dash() { return R().cabNumDash && S.wk !== 'תחזוקה'; }, get pLet() { return R().cabNumP; }, get ph() { return this.dash ? 'ספרות, האות P, מקף (-) ונקודה (.)' : this.pLet ? 'ספרות והאות P' : ''; } });
 // תמונות חובה בהפעלה – בכל מקום שבו יש הפעלה. לכל קטגוריה לפחות תמונה אחת, וניתן להוסיף עוד
 const ACT6 = ['בדיקת עוצמות בצב״ד', 'סיום הפעלה מהצב״ד', 'מד אור עם דמוקס', 'ארון סגור עם מדבקה', 'צילום ארון מרחוק'];   // "ארון פתוח" הוסר (8.12) מכל ההפעלות בכל החברות
 // בלי הפעלה: שתי תמונות חובה נוספות
@@ -2139,7 +2139,7 @@ function fld(x, o) {
       if (x.t === 'addr' && /\d/.test(ip.value)) ip.value = ip.value.replace(/\d/g, '');   // כתובת: בלי מספרים (מספר הבית בשדה נפרד)
       // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
       if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
-      else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
+      else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP.-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
       o[x.k] = ip.value;
       fv.classList.toggle('on', !!ip.value.trim());
       if (ip.value.trim()) { const g = ip.closest('.field-group'); if (g) g.classList.remove('miss'); }
