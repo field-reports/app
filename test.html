@@ -4074,7 +4074,8 @@ const flash = () => {
 };
 
 const wd = () => {
-  if (i >= 0 && !saved && !viewingWork && Object.keys(S).length > 1) {
+  // 14.12: טיוטה נשמרת רק אחרי שהתחילו למלא את הדיווח – מרגע שהוקלד שם הפרויקט / המתחם
+  if (i >= 0 && !saved && !viewingWork && Object.keys(S).length > 1 && String(S.project || '').trim()) {
     draft = { S: JSON.parse(JSON.stringify(S)), i, t: Date.now() };
     // 14.12: באייפון השמירה נקטעת כשעוברים למצלמה / וואטסאפ – מנסים שוב (עד 3 פעמים), ורק אז נרשמת שגיאה
     { const dd = draft; (async () => { for (let a = 0; ; a++) { try { if (draft !== dd) return; await idb('put', 'draft', dd); return; } catch (e) { if (a >= 2) { console.warn('Draft IndexedDB save failed:', e); return; } await new Promise(r => setTimeout(r, 700 * (a + 1))); } } })(); }
