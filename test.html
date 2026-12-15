@@ -4960,5 +4960,37 @@ window.HOME_ROW2 = true;
 })();
 </script>
 
+<script>
+/* ===== בניסיון (15.12): עריכת פק"ע שכבר נשלחה מעדכנת את הדיווח באתר =====
+   עד היום השרת דחה עריכה ("כבר קיים") והעריכה נשארה רק בטלפון. עכשיו: הדיווח באתר מתעדכן, חוזר ל"ממתין לאישור",
+   ובאתר הניהול מופיע "פק"ע שנערכה" עם מה שהשתנה. דיווח שסומן "לא אושר" ממשיך במסלול התיקון הקיים. */
+(() => {
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'העריכה נשלחה לאתר – הפק״ע חזרה לאישור המנהל': 'Изменения отправлены – отчёт снова на проверке у менеджера' }); } catch (e) {}
+  const inner = sbFetch;
+  sbFetch = async function (url, opts) {
+    const r = await inner(url, opts);
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (r.status === 409 && m === 'POST' && /\/rest\/v1\/reports(\?|$)/.test(url) && opts.body) {
+        const b = JSON.parse(opts.body);
+        if (b && b.report_id && b.details) {
+          let det = typeof b.details === 'string' ? JSON.parse(b.details) : b.details;
+          if (/test\.html$/.test(location.pathname)) det = Object.assign({}, det, { test: true });
+          const q = await inner(SB_URL + '/rest/v1/rpc/contractor_edit_report', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_report_id: String(b.report_id), p_photos: typeof b.photos === 'string' ? b.photos : JSON.stringify(b.photos || []),
+              p_details: JSON.stringify(det), p_project: b.project || '', p_city: b.city || '', p_address: b.address || '', p_date: b.date || '', p_company: b.company || '' })
+          });
+          if (q.ok && (+(await q.json()) || 0) > 0) {
+            setTimeout(() => { try { toast('העריכה נשלחה לאתר – הפק״ע חזרה לאישור המנהל'); } catch (e) {} }, 400);
+            return new Response(null, { status: 201 });
+          }
+        }
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
+</script>
 </body>
 </html>
