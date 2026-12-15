@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.14-3';
+const APP_VER = '2026.12.15-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -2152,8 +2152,12 @@ function fld(x, o) {
     const fv = svgIcon(ICONS.check, 14);
     fv.setAttribute('class', 'fv' + (String(o[x.k] || '').trim() ? ' on' : ''));
     if (L.firstChild) L.firstChild.append(fv);
+    const pjUp = () => x.k === 'project' && o.co === 'HOT' && o.dept !== 'hotmt';
+    if (pjUp()) { ip.setAttribute('autocapitalize', 'characters'); if (/[a-z]/.test(ip.value)) { ip.value = ip.value.toUpperCase(); o[x.k] = ip.value; } }
     ip.oninput = () => {
       if (x.t === 'addr' && /\d/.test(ip.value)) ip.value = ip.value.replace(/\d/g, '');   // כתובת: בלי מספרים (מספר הבית בשדה נפרד)
+      // 14.12: HOT אופטיקה – בשם הפרויקט אין אותיות קטנות באנגלית (הופכות לגדולות), כל השאר כרגיל
+      if (pjUp() && /[a-z]/.test(ip.value)) { const p0 = ip.selectionStart, p1 = ip.selectionEnd; ip.value = ip.value.toUpperCase(); try { ip.setSelectionRange(p0, p1); } catch (e) {} }
       // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
       if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
       else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP.-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
@@ -2694,7 +2698,11 @@ async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
           const publicUrl = `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}`;
           uploadedPhotos.push({ category, url: publicUrl });
         } else {
-          console.error('שגיאה בהעלאת תמונה ל-Storage:', await upRes.text());
+          const errTxt = await upRes.text().catch(() => '');
+          // 14.12: התמונה כבר בשרת (שליחה כפולה באותו רגע) – מצרפים אותה לדיווח במקום לדלג עליה
+          if (upRes.status === 409 || /KeyAlreadyExists|"Duplicate"|"statusCode":"409"/.test(errTxt)) {
+            uploadedPhotos.push({ category, url: `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}` });
+          } else console.error('שגיאה בהעלאת תמונה ל-Storage:', errTxt);
         }
       } catch (err) {
         console.error('שגיאה בעיבוד או העלאת תמונה:', err);
@@ -3039,7 +3047,7 @@ function summary() {
     scrollTo(0, 0);
   };
   const body = () => [
-    h('div', { cls: 'card' }, out.map(([a, b]) => {
+    h('div', { cls: 'card' }, out.filter(l => !PHCNT(l)).map(([a, b]) => {
       const k = stepOf.get(a);
       return h('div', { cls: 'ln' + (k !== undefined ? ' tap' : ''), ...(k !== undefined ? { onclick: () => jump(k) } : {}) }, h('span', {}, a), h('span', {}, String(b)));
     })),
@@ -3302,7 +3310,7 @@ function savedWorkDetail(w) {
       h('div', { cls: 'step-sub' }, 'מזהה ' + w.id + ' · נשמר ב-', ltrSpan(w.updatedAt || w.createdAt))
     ),
     apprMap[w.id] && apprMap[w.id].s ? h('div', { cls: 'card' }, h('div', { cls: 'lb' }, apprMap[w.id].s === 'approved' ? '✓ אושר על ידי המנהל' : '✕ לא אושר – יש לתקן'), apprMap[w.id].n ? h('div', {}, apprMap[w.id].n) : null) : null,
-    h('div', { cls: 'card' }, out.map(([a, b]) => h('div', { cls: 'ln' }, h('span', {}, a), h('span', {}, String(b))))),
+    h('div', { cls: 'card' }, out.filter(l => !PHCNT(l)).map(([a, b]) => h('div', { cls: 'ln' }, h('span', {}, a), h('span', {}, String(b))))),
     ...ph.map(([t, a]) => h('div', { cls: 'card' },
       h('div', { cls: 'lb' }, t),
       h('div', { cls: 'th', style: 'margin-bottom:0' }, a.map(d =>
@@ -4049,9 +4057,11 @@ const flash = () => {
 };
 
 const wd = () => {
-  if (i >= 0 && !saved && !viewingWork && Object.keys(S).length > 1) {
+  // 14.12: טיוטה נשמרת רק אחרי שהתחילו למלא את הדיווח – מרגע שהוקלד שם הפרויקט
+  if (i >= 0 && !saved && !viewingWork && Object.keys(S).length > 1 && String(S.project || '').trim()) {
     draft = { S: JSON.parse(JSON.stringify(S)), i, t: Date.now() };
-    idb('put', 'draft', draft).catch(e => console.warn('Draft IndexedDB save failed:', e));
+    // 14.12: באייפון השמירה נקטעת כשעוברים למצלמה / וואטסאפ – מנסים שוב (עד 3 פעמים), ורק אז נרשמת שגיאה
+    { const dd = draft; (async () => { for (let a = 0; ; a++) { try { if (draft !== dd) return; await idb('put', 'draft', dd); return; } catch (e) { if (a >= 2) { console.warn('Draft IndexedDB save failed:', e); return; } await new Promise(r => setTimeout(r, 700 * (a + 1))); } } })(); }
     try { localStorage.setItem('draft', JSON.stringify(draft)); } catch (e) {}
     lastDraftAt = Date.now(); paintAuto();
     flash();
@@ -4235,7 +4245,7 @@ if (/index-new\.html/.test(location.pathname)) window.addEventListener('load', (
   const Q_KEY = 'err_queue', MAX_Q = 30, MAX_SESSION = 25;
   let sentThisSession = 0, disabled = false, flushing = false;
   const seen = new Set();
-  const IGNORE = /ResizeObserver|Script error\.?$|Load failed$|NetworkError when attempting|AbortError|The user aborted|Share canceled|cancel(l)?ed/i;
+  const IGNORE = /__firefox__|ResizeObserver|Script error\.?$|Load failed$|NetworkError when attempting|AbortError|The user aborted|Share canceled|cancel(l)?ed/i;
   const q = () => { try { return JSON.parse(localStorage.getItem(Q_KEY) || '[]'); } catch (e) { return []; } };
   const save = a => { try { localStorage.setItem(Q_KEY, JSON.stringify(a.slice(-MAX_Q))); } catch (e) {} };
   const sess = () => { try { return getSess() || {}; } catch (e) { return {}; } };
@@ -4740,6 +4750,38 @@ document.addEventListener('click', e => {
     if (id) try {
       const ed = jget('fix_editing', {}); delete ed[id]; jset('fix_editing', ed);
       if (r.ok && apprMap[id] && apprMap[id].s === 'rejected') { delete apprMap[id]; jset(APPR_MAP, apprMap); }
+    } catch (e) {}
+    return r;
+  };
+})();
+</script>
+<script>
+/* ===== 15.12: עריכת פק"ע שכבר נשלחה מעדכנת את הדיווח באתר =====
+   עד היום השרת דחה עריכה ("כבר קיים") והעריכה נשארה רק בטלפון. עכשיו: הדיווח באתר מתעדכן, חוזר ל"ממתין לאישור",
+   ובאתר הניהול מופיע "פק"ע שנערכה" עם מה שהשתנה. דיווח שסומן "לא אושר" ממשיך במסלול התיקון הקיים. */
+(() => {
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'העריכה נשלחה לאתר – הפק״ע חזרה לאישור המנהל': 'Изменения отправлены – отчёт снова на проверке у менеджера' }); } catch (e) {}
+  const inner = sbFetch;
+  sbFetch = async function (url, opts) {
+    const r = await inner(url, opts);
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (r.status === 409 && m === 'POST' && /\/rest\/v1\/reports(\?|$)/.test(url) && opts.body) {
+        const b = JSON.parse(opts.body);
+        if (b && b.report_id && b.details) {
+          let det = typeof b.details === 'string' ? JSON.parse(b.details) : b.details;
+          if (/test\.html$/.test(location.pathname)) det = Object.assign({}, det, { test: true });
+          const q = await inner(SB_URL + '/rest/v1/rpc/contractor_edit_report', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_report_id: String(b.report_id), p_photos: typeof b.photos === 'string' ? b.photos : JSON.stringify(b.photos || []),
+              p_details: JSON.stringify(det), p_project: b.project || '', p_city: b.city || '', p_address: b.address || '', p_date: b.date || '', p_company: b.company || '' })
+          });
+          if (q.ok && (+(await q.json()) || 0) > 0) {
+            setTimeout(() => { try { toast('העריכה נשלחה לאתר – הפק״ע חזרה לאישור המנהל'); } catch (e) {} }, 400);
+            return new Response(null, { status: 201 });
+          }
+        }
+      }
     } catch (e) {}
     return r;
   };
