@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.14-3';
+const APP_VER = '2026.12.16-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -2150,6 +2150,8 @@ function fld(x, o) {
       ...(x.t === 'num' ? (x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet || x.lets ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
     });
     ip.value = o[x.k] || '';
+    if (x.maxLen) ip.maxLength = x.maxLen;   // 16.12 (תחזוקת HOT – פתרון חופשי עד 50 תווים)
+    if (x.lock) { ip.readOnly = true; ip.dir = 'ltr'; ip.style.textAlign = 'right'; }
     if (x.ro) { const cn = (getSess() || {}).contractor || ''; ip.value = cn; o[x.k] = cn; ip.readOnly = true; ip.setAttribute('aria-readonly', 'true'); ip.className = 'ro-fld'; }
     const fv = svgIcon(ICONS.check, 14);
     fv.setAttribute('class', 'fv' + (String(o[x.k] || '').trim() ? ' on' : ''));
@@ -2168,6 +2170,7 @@ function fld(x, o) {
       // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
       if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
       else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP.-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
+      if (x.maxLen && ip.value.length > x.maxLen) ip.value = ip.value.slice(0, x.maxLen);
       o[x.k] = ip.value;
       fv.classList.toggle('on', !!ip.value.trim());
       if (ip.value.trim()) { const g = ip.closest('.field-group'); if (g) g.classList.remove('miss'); }
@@ -2191,6 +2194,7 @@ function fld(x, o) {
       });
     }
     b = (x.t === 'city' || x.t === 'addr') && !x.ro ? suggestBox(ip, x, o, fv) : ip;
+    if (x.btn) b = h('div', { cls: 'scan-row' }, ip, h('button', { type: 'button', cls: 'scan-btn', onclick: () => { x.btn.fn(o); draw(); } }, x.btn.t));
     if (x.scan && !x.ro && ['IBC', 'RIMON'].includes(S.co)) b = h('div', { cls: 'scan-row' }, ip, h('button', { type: 'button', cls: 'scan-btn', onclick: () => scanInto(ip) }, svgIcon(ICONS.cam, 18), 'סריקה'));
     if (x.t === 'date' && !x.ro) {
       // תצוגת תאריך משלנו (26/11/2026, משמאל לימין) מעל השדה המובנה, כי באייפון השדה המובנה מציג את הסדר מבולבל
@@ -3870,7 +3874,10 @@ function waSummary(out, gps) {
       '*מתחם:* ' + v(/^(מתחם|שם פרויקט(\/מפה)?)$/), '*עיר:* ' + v(/^עיר$/), '*רחוב:* ' + v(/^כתובת$/), '*בית:* ' + v(/^מספר בית$/),
       '*ארונית:* ' + v(/^מספר ארונית$/), '*סוג העבודה:* ' + (hm === 'תקלות' ? 'תקלה' : 'הרחבה'),
       ...(hm === 'תקלות' ? ['*זיהוי תקלה:* ' + v(/^סוג תקלה$/)] : []),
-      "*מס' הזמנה בזק:* " + v(/^מס' הזמנה בזק$/), '*סוג סגירת התקלה:* ' + v(/^סוג סגירת התקלה$/), '*פתרון:* ' + v(/^פתרון$/)].join('\n');
+      ...(g(/^מס' קלוז׳ר$/) ? ["*מס' קלוז׳ר:* " + v(/^מס' קלוז׳ר$/), '*כמות היתוכים:* ' + v(/^כמות היתוכים$/)] : []),
+      "*מס' הזמנה בזק:* " + v(/^מס' הזמנה בזק$/), ...(hm === 'תקלות' ? ['*סוג סגירת התקלה:* ' + v(/^סוג סגירת התקלה$/)] : []),
+      // 16.12: פתרון – האפשרויות שנבחרו (קרע סיב עם ה"בין/ל" שהטכנאי השלים) + טקסט חופשי
+      '*פתרון:* ' + [v(/^פתרון$/).replace('איתור קרע סיב בין ___ ל ___', 'איתור קרע סיב בין ' + v(/^איתור קרע סיב – בין$/) + ' ל ' + v(/^איתור קרע סיב – ל$/)), v(/^פתרון – טקסט חופשי/)].filter(Boolean).join(' · ')].join('\n');
   }
   const L = [];
   const hn = g(/^מספר בית$/), en = g(/^כניסה$/);
@@ -4824,12 +4831,20 @@ window.HOME_ROW2 = true;
   try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תחזוקת HOT': 'Обслуживание HOT', 'יחידות עבודה': 'Рабочие единицы',
     'בחירת עבודה': 'Выбор работы', 'קטגוריה': 'Категория', 'סוג תקלה': 'Тип неисправности', 'סוג הרחבה': 'Тип расширения',
     'תקלות': 'Неисправности', 'הרחבות': 'Расширения', 'צירי הזנה': 'Магистрали', 'עוצמות אור': 'Мощность сигнала',
-    'הרחבות ארון במתחם': 'Расширение шкафа на объекте', 'ציר הזנה': 'Магистраль', 'איתור תקלה': 'Поиск неисправности', 'תאור התקלה': 'Описание неисправности' }); } catch (e) {}
+    'הרחבות ארון במתחם': 'Расширение шкафа на объекте', 'ציר הזנה': 'Магистраль', 'איתור תקלה': 'Поиск неисправности', 'תאור התקלה': 'Описание неисправности',
+    'הרחבת ארון ראשי': 'Расширение главного шкафа', 'מס׳ עבודה זמני': '№ временной работы', "מס' קלוז׳ר": '№ муфты', 'כמות היתוכים': 'Количество сварок',
+    'איתור קרע סיב – בין': 'Обрыв волокна – между', 'איתור קרע סיב – ל': 'Обрыв волокна – и', 'פתרון – טקסט חופשי (עד 50 תווים)': 'Решение – свободный текст (до 50 символов)' }); } catch (e) {}
 
   /* 14.12 – עץ הבחירה (בסיס): תקלות → עוצמות אור / Optical Issue ; הרחבות → הרחבות ארון במתחם / ציר הזנה ; צירי הזנה (ישר לסעיפים).
      בכל לחצן אחרון נפתחת רשימת סעיפי המחירון. HP-30..33 הוסרו. "איתור תקלה" – ראשון, רק תחת תקלות. */
   const ST = 'בחירת עבודה';
-  const TREE = { 'תקלות': ['עוצמות אור', 'Optical Issue'], 'הרחבות': ['הרחבות ארון במתחם', 'ציר הזנה'], 'צירי הזנה': [] };
+  const TREE = { 'תקלות': ['עוצמות אור', 'Optical Issue'], 'הרחבות': ['הרחבת ארון ראשי', 'ציר הזנה'], 'צירי הזנה': [] };   // 16.12: "הרחבות ארון במתחם" ← "הרחבת ארון ראשי"
+  // 16.12 – פתרון (חובה): אפשרויות לבחירה בתקלות ובהרחבת ארון ראשי; בהרחבות → ציר הזנה הפתרון קבוע
+  const BRK = 'איתור קרע סיב בין ___ ל ___';
+  const SOL_FIX = ['תיקון נזק בארונית', 'החלפת מפצל תקול', 'תיקון היתוך בארונית', 'תיקון ארונית מזינה', 'חיבור כבל אחרי תשתיות', BRK];
+  const SOL_EXT = ['הוספת מפצל 1:4', 'הוספת מפצל 1:8', 'הוספת פיגטייל'];
+  const SOL_FEED = 'ניתוב סיב בציר הזנה';
+  const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
   const leaf = () => { const a = TREE[S.hm1]; if (!a) return false; return a.length ? a.includes(S.hm2) : true; };
 
   const U = [
@@ -4870,21 +4885,37 @@ window.HOME_ROW2 = true;
       const m = out.findIndex(s => s && s.title === 'סוג תחזוקה');
       // 12.12: בשלב ראשון רק יחידות עבודה – בלי תקלות / הרחבות / העתקות (תמונות וסדר הדיווח ייקבעו עם מנהל הפעילות)
       delete S.sub;
+      if (S.hm2 === 'הרחבות ארון במתחם') S.hm2 = 'הרחבת ארון ראשי';   // טיוטות מלפני 16.12
       if (S.hm2 && !(TREE[S.hm1] || []).includes(S.hm2)) delete S.hm2;
+      const feedExt = S.hm1 === 'הרחבות' && S.hm2 === 'ציר הזנה';
+      if (feedExt) S.mtSolF = SOL_FEED;
       const tree = [
         f('hm1', 'choice', 'קטגוריה', { o: Object.keys(TREE) }),
         // 14.12: מספר טיקט – חובה מיד אחרי בחירת הקטגוריה (בכל השלוש)
-        f('mtTk', 'num', "מס' טיקט", { digits: true, show: () => !!S.hm1 }),
+        // 16.12: בצירי הזנה – אפשר במקום טיקט "מס׳ עבודה זמני" (כפתור רושם תאריך ושעת פתיחה כולל שניות)
+        f('mtTk', 'num', "מס' טיקט", { digits: true, opt: S.hm1 === 'צירי הזנה' && !!S.mtTmp, show: () => !!S.hm1 }),
+        f('mtTmp', 'text', 'מס׳ עבודה זמני', { lock: 1, ph: 'לחץ על הכפתור – נרשם תאריך ושעה', opt: !!String(S.mtTk || '').trim(), show: () => S.hm1 === 'צירי הזנה',
+          btn: { get t() { return S.mtTmp ? '✓ נרשם' : '⏱️ מס׳ עבודה זמני'; }, fn: () => { if (!S.mtTmp) S.mtTmp = stamp(); } } }),
         f('hm2', 'choice', () => S.hm1 === 'תקלות' ? 'סוג תקלה' : 'סוג הרחבה', { o: [], show: () => !!(TREE[S.hm1] || []).length })
       ];
-      tree[2] = { ...tree[2], get o() { return TREE[S.hm1] || []; } };
+      { const j = tree.findIndex(x => x.k === 'hm2'); tree[j] = { ...tree[j], get o() { return TREE[S.hm1] || []; } }; }
       // 14.12: פרטי הודעת התחזוקה – רק בתקלות ובהרחבות (צירי הזנה בינתיים בלי)
       const msgOn = () => S.hm1 === 'תקלות' || S.hm1 === 'הרחבות';
       tree.push(
         f('mtCab', 'num', 'מספר ארונית', { dash: true, pLet: true, ph: 'ספרות, האות P, מקף (-) ונקודה (.)', show: msgOn }),
         f('mtBz', 'text', "מס' הזמנה בזק", { opt: 1, show: msgOn }),
-        f('mtClose', 'choice', 'סוג סגירת התקלה', { o: ['Vertical', 'SP'], show: msgOn }),
-        f('mtSol', 'area', 'פתרון', { opt: 1, show: msgOn })
+        // 16.12: סוג סגירת התקלה – רק בתקלות (בהרחבות לא צריך)
+        f('mtClose', 'choice', 'סוג סגירת התקלה', { o: ['Vertical', 'SP'], show: () => S.hm1 === 'תקלות' }),
+        // 16.12: הרחבות → ציר הזנה: מס' קלוז׳ר + כמות היתוכים (חובה), פתרון קבוע
+        f('mtClN', 'num', "מס' קלוז׳ר", { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => feedExt }),
+        f('mtFus', 'num', 'כמות היתוכים', { digits: true, show: () => feedExt }),
+        f('mtSolF', 'choice', 'פתרון', { o: [SOL_FEED], show: () => feedExt }),
+        // 16.12: פתרון – חובה, אפשר לבחור כמה
+        f('mtSolT', 'multi', 'פתרון', { o: SOL_FIX, show: () => S.hm1 === 'תקלות' }),
+        f('mtBrA', 'text', 'איתור קרע סיב – בין', { show: () => S.hm1 === 'תקלות' && (S.mtSolT || []).includes(BRK) }),
+        f('mtBrB', 'text', 'איתור קרע סיב – ל', { show: () => S.hm1 === 'תקלות' && (S.mtSolT || []).includes(BRK) }),
+        f('mtSolX', 'text', 'פתרון – טקסט חופשי (עד 50 תווים)', { opt: 1, maxLen: 50, show: () => S.hm1 === 'תקלות' }),
+        f('mtSolE', 'multi', 'פתרון', { o: SOL_EXT, show: () => S.hm1 === 'הרחבות' && S.hm2 === 'הרחבת ארון ראשי' })
       );
       if (m >= 0) out[m] = { ...out[m], title: ST, fields: [...fixed, ...tree] };
       out = out.filter(s => s && (s.title === 'פרטים ראשוניים' || s.title === ST));
@@ -4905,11 +4936,18 @@ window.HOME_ROW2 = true;
       const m2 = out.findIndex(s => s && s.title === ST);
       if (m2 >= 0) out[m2] = { ...out[m2], fields: [...out[m2].fields, ...uf] };
       // 14.12 – שלבי תמונות לפי הבחירה (הכל חובה; שדה "תמונות נוספות" חופשי נוסף אוטומטית לכל שלב)
+      // 16.12: צירי הזנה – כל מה שיש באופטיקה תחת "ציר הזנה" (מיקום, סוג קלוז׳ר, היתוכים וכבלים, תמונות קלוז׳ר)
+      if (S.hm1 === 'צירי הזנה') {
+        try {
+          CL().filter(st => st && st !== NOTES).forEach(st => out.push({ ...st, title: st.title === 'תמונות' ? 'תמונות – קלוז׳ר בציר הזנה' : st.title,
+            fields: st.fields.map(x => x.k === 'cables' ? { ...x, cols: x.cols.map(c => c.k === 'n' ? { k: c.k, t: c.t, l: c.l, dash: true, alpha: true, lets: '', ph: 'אנגלית, ספרות ומקף' } : c) } : x) }));
+        } catch (e) {}
+      }
       if (leaf()) {
         const has = c => U.some(g => gOn(g) && (S['u:' + g.k] || []).some(v => v.startsWith(c + ' ·')));
         const PH = (title, key, list) => out.push({ title, fields: list.map((l, j) => f('ph:hm:' + key + ':' + (j + 1), 'photo', l)) });
         if (S.hm1 === 'תקלות') PH('תמונות – תיקון בארונית', 'fix', ['תמונה של נזק בארונית', 'תיקון בארונית – תמונה מקרוב', 'תיקון בארונית – תמונה מרחוק', 'תיקון בארונית – תמונה עם צב״ד', 'תיקון בארונית – תמונה עם דמוקס', 'תמונה של OTDR']);
-        if (S.hm2 === 'הרחבות ארון במתחם') PH('תמונות – הרחבת ארון', 'ext', ['תמונה של ארון עם מפצל נוסף', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
+        if (S.hm2 === 'הרחבת ארון ראשי') PH('תמונות – הרחבת ארון', 'ext', ['תמונה של ארון עם מפצל נוסף', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
         if (has('FOC-11')) PH('תמונות – ארונית (FOC-11)', 'f11', ['ארונית כולל כבלים', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
         if (['FOC-1', 'FOC-2', 'FOC-3', 'FOC-13'].some(has)) PH('תמונות – קלוז׳ר', 'cl', ['מגש היתוכים', 'קלוז׳ר סגור', 'קלוז׳ר תלוי', 'סביבת עבודה מרחוק']);
         if (['FOC-15', 'FOC-16'].some(has)) PH('תמונות – Patch panel', 'pp', ['פנל פתוח', 'פנל תלוי במקום']);
@@ -4951,7 +4989,9 @@ window.HOME_ROW2 = true;
       let st = null; try { st = typeof i === 'number' && i >= 0 && isHotMt() ? steps()[i] : null; } catch (e) {}
       if (!st || st.title !== ST || !leaf()) { if (old) old.remove(); return; }
       const groups = document.querySelectorAll('#app .field-group');
-      const after = groups[(TREE[S.hm1] || []).length ? 1 : 0]; if (!after) return;   // אחרי הלחצן האחרון בעץ
+      // 16.12: אחרי השדה האחרון שלפני רשימות היחידות (העץ, הטיקט ופרטי ההודעה)
+      const nPre = st.fields.filter(x => !x.hid && vis(x, S)).findIndex(x => /^uq?:/.test(x.k));
+      const after = groups[(nPre < 0 ? groups.length : nPre) - 1]; if (!after) return;
       const n = nSel();
       const txt = S._uOpen ? '✓ סיום בחירת יחידות' + (n ? ' (' + n + ')' : '') : '🧾 יחידות עבודה' + (n ? ' · ' + n + ' נבחרו' : '');
       if (old && old.previousElementSibling === after) { if (old.textContent !== txt) old.textContent = txt; return; }
