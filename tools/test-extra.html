@@ -170,6 +170,8 @@ window.HOME_ROW2 = true;
     put('mtTk', t.ticket); put('project', t.mitcham); put('city', t.city); put('address', t.address); put('hn', t.house);
     put('mtCab', t.cabinet); put('mtBz', t.bezeq_order);
     if (['תקלות', 'הרחבות', 'צירי הזנה'].includes(t.category)) S.hm1 = t.category;
+    // 16.12 (ערב): Optical Issue → סוג תקלה ; SP → סוג סגירת התקלה
+    if (t.fault_type && (!t.category || t.category === 'תקלות')) { S.hm1 = 'תקלות'; if (t.fault_type === 'Optical Issue') S.hm2 = 'Optical Issue'; else if (t.fault_type === 'SP') S.mtClose = 'SP'; }
     draw(); scrollTo(0, 0);
   }
   function paint() {
@@ -189,7 +191,7 @@ window.HOME_ROW2 = true;
       list.forEach(t => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'mtt' + (pend === t.id ? ' pend' : '');
         const tx = document.createElement('div'); tx.className = 'mtt-b';
-        const bb = document.createElement('b'); bb.textContent = "טיקט " + (t.ticket || '—') + (t.category ? ' · ' + t.category : '');
+        const bb = document.createElement('b'); bb.textContent = "טיקט " + (t.ticket || '—') + (t.category ? ' · ' + t.category : '') + (t.fault_type ? ' · ' + t.fault_type : '');
         const s1 = document.createElement('small'); s1.textContent = [t.mitcham, [t.address, t.house].filter(Boolean).join(' '), t.city].filter(Boolean).join(' · ');
         const s2 = document.createElement('small'); s2.textContent = [t.cabinet ? 'ארונית ' + t.cabinet : '', t.notes || ''].filter(Boolean).join(' · ');
         tx.append(bb, s1); if (s2.textContent) tx.append(s2);
