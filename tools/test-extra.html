@@ -120,4 +120,111 @@ window.HOME_ROW2 = true;
   start(); setInterval(() => { paintBtn(); paintUnitsBtn(); }, 1500);
 })();
 </script>
-
+<style>
+/* 16.12 תקלות שהוקצו לטכנאי – תחזוקת HOT (בניסיון) */
+#mt-tasks{margin:12px 0 4px;padding:12px;border-radius:16px;border:1.5px solid #f97316;background:linear-gradient(135deg,#fff7ed,#ffedd5)}
+#mt-tasks h4{margin:0 0 8px;font-size:15px;color:#c2410c;display:flex;align-items:center;gap:6px}
+#mt-tasks h4 i{font-style:normal;background:#ea580c;color:#fff;border-radius:999px;padding:1px 9px;font-size:13px}
+.mtt{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:start;margin:0 0 8px;padding:11px 12px;border-radius:13px;border:1px solid #fed7aa;background:#fff;color:#1f2937;font:inherit;cursor:pointer}
+.mtt:last-child{margin-bottom:0}
+.mtt:active{transform:scale(.98)}
+.mtt .mtt-b{flex:1;min-width:0}
+.mtt b{display:block;font-size:15px}
+.mtt small{display:block;color:#6b7280;font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtt .mtt-go{flex:0 0 auto;background:#ea580c;color:#fff;border-radius:10px;padding:7px 12px;font-weight:800;font-size:14px}
+.mtt.pend .mtt-go{background:#7c2d12}
+.dark #mt-tasks,html.dark #mt-tasks{background:#431407;border-color:#c2410c}
+.dark #mt-tasks h4,html.dark #mt-tasks h4{color:#fdba74}
+.dark .mtt,html.dark .mtt{background:#1c1917;border-color:#7c2d12;color:#f5f5f4}
+.dark .mtt small,html.dark .mtt small{color:#a8a29e}
+</style>
+<script>
+/* ===== 16.12 תחזוקת HOT – תקלות שהמנהל העלה ושייך לטכנאי (בניסיון) =====
+   במסך הבית, מתחת ל"תחזוקת HOT": רשימת התקלות הפתוחות שלך. לחיצה פותחת דיווח תחזוקה
+   שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
+   הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
+(() => {
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз' }); } catch (e) {}
+  const LS = 'mt_tasks_cache';
+  let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
+  let busy = false, pend = null;
+  const uidOf = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) { return ''; } };
+  async function load() {
+    if (busy || !(getSess() || {}).hotMt) return;
+    busy = true;
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) return;
+      const r = await fetch(SB_URL + '/rest/v1/hot_tasks?select=*&status=eq.open&assigned_to=eq.' + encodeURIComponent(uidOf(tok)) + '&order=created_at.asc',
+        { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
+      if (r.ok) { tasks = await r.json(); try { localStorage.setItem(LS, JSON.stringify(tasks)); } catch (e) {} paint(); }
+    } catch (e) {} finally { busy = false; }
+  }
+  // תקלה שכבר דווחה במכשיר (גם אם עוד לא נשלחה) – לא מוצגת שוב
+  const usedHere = () => new Set((savedWorks || []).map(w => w && w.data && w.data.mtTask).filter(Boolean));
+  function openTask(t) {
+    if (draft && pend !== t.id) { pend = t.id; paint(); setTimeout(() => { if (pend === t.id) { pend = null; paint(); } }, 4000); return; }
+    pend = null;
+    newRep();
+    Object.assign(S, { dept: 'hotmt', co: 'HOT', wk: 'תחזוקה', mtTask: t.id });
+    const put = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) S[k] = v; };
+    put('mtTk', t.ticket); put('project', t.mitcham); put('city', t.city); put('address', t.address); put('hn', t.house);
+    put('mtCab', t.cabinet); put('mtBz', t.bezeq_order);
+    if (['תקלות', 'הרחבות', 'צירי הזנה'].includes(t.category)) S.hm1 = t.category;
+    draw(); scrollTo(0, 0);
+  }
+  function paint() {
+    try {
+      const old = document.getElementById('mt-tasks');
+      const pilot = !!(getSess() || {}).hotMt;
+      const home = pilot && typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const used = usedHere(), list = tasks.filter(t => !used.has(t.id));
+      const anchor = document.getElementById('hotmt-btn');
+      if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
+      const sig = list.map(t => t.id).join(',') + '|' + pend;
+      if (old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
+      if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'mt-tasks'; box.dataset.sig = sig;
+      const h4 = document.createElement('h4'); h4.innerHTML = '📋 <span>' + (typeof I18N !== 'undefined' && I18N.t ? I18N.t('תקלות שהוקצו לך') : 'תקלות שהוקצו לך') + '</span> <i>' + list.length + '</i>';
+      box.appendChild(h4);
+      list.forEach(t => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mtt' + (pend === t.id ? ' pend' : '');
+        const tx = document.createElement('div'); tx.className = 'mtt-b';
+        const bb = document.createElement('b'); bb.textContent = "טיקט " + (t.ticket || '—') + (t.category ? ' · ' + t.category : '');
+        const s1 = document.createElement('small'); s1.textContent = [t.mitcham, [t.address, t.house].filter(Boolean).join(' '), t.city].filter(Boolean).join(' · ');
+        const s2 = document.createElement('small'); s2.textContent = [t.cabinet ? 'ארונית ' + t.cabinet : '', t.notes || ''].filter(Boolean).join(' · ');
+        tx.append(bb, s1); if (s2.textContent) tx.append(s2);
+        const go = document.createElement('span'); go.className = 'mtt-go'; go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←';
+        b.append(tx, go); b.onclick = () => openTask(t);
+        box.appendChild(b);
+      });
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    } catch (e) {}
+  }
+  // הדיווח נשלח עם מזהה התקלה – השרת סוגר אותה (גם בשליחה מאוחרת של עבודה שנשמרה בלי קליטה)
+  const inner = sbFetch;
+  sbFetch = function (url, opts) {
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (/\/rest\/v1\/reports(\?|$)/.test(url) && (m === 'POST' || m === 'PATCH') && opts && opts.body) {
+        const b = JSON.parse(opts.body);
+        if (b && b.details && b.report_id) {
+          const w = (savedWorks || []).find(x => x && x.id === b.report_id);
+          const tid = (editingId === b.report_id && S.mtTask) || (w && w.data && w.data.mtTask);
+          if (tid) {
+            let d = typeof b.details === 'string' ? JSON.parse(b.details) : b.details;
+            b.details = Object.assign({}, d, { mtTask: tid });
+            opts = Object.assign({}, opts, { body: JSON.stringify(b) });
+            setTimeout(load, 4000);
+          }
+        }
+      }
+    } catch (e) {}
+    return inner(url, opts);
+  };
+  const st = () => { const app = document.getElementById('app'); if (!app) return setTimeout(st, 500); new MutationObserver(paint).observe(app, { childList: true, subtree: true }); paint(); load(); };
+  st();
+  setInterval(paint, 1500);
+  setInterval(load, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+})();
+</script>
