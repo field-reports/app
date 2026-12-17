@@ -2963,7 +2963,9 @@ async function _saveWorkRecord(out, ph) {
 let autoSendBusy = false;
 async function sendPendingWorks(manual) {
   if (autoSendBusy || navigator.onLine === false || !getSess()) return;
-  const pend = savedWorks.filter(w => w && w.sent === false && w.data);
+  // 17.12: עבודות "תחזוקת HOT" (נשמרו בגרסת הניסיון – אותו מכשיר, אותו אחסון) נשלחות רק משם.
+  // האפליקציה הזו לא מכירה אותן, ושליחה מכאן דרסה את הדיווח בגרסה בלי פרטי התחזוקה.
+  const pend = savedWorks.filter(w => w && w.sent === false && w.data && !w.data.dept);
   if (!pend.length) return;
   autoSendBusy = true;
   let okCount = 0;
@@ -3333,6 +3335,7 @@ function savedWorksSection() {
   const q = searchQ.trim().toLowerCase();
 
   const filtered = savedWorks.filter(w => {
+    if (w && w.data && w.data.dept) return false;   // 17.12: עבודות תחזוקת HOT – רק בגרסת הניסיון (כאן אי אפשר לפתוח / לערוך / לשלוח אותן נכון)
     const m = w.meta || {};
     if (filterCo !== 'הכל' && m.co !== filterCo) return false;
     if (!q) return true;
