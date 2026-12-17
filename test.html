@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-5';
+const APP_VER = '2026.12.17-6';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -3964,18 +3964,35 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
     const plain = blobs.map((b, k) => new File([b], 'report-' + (k + 1) + '.pdf', { type: 'application/pdf' }));
     const set = [fls, plain].find(a => navigator.canShare && navigator.canShare({ files: a }));
     if (set) {
-      const attempt = async a => navigator.share({ files: a, title: ttl, text: msg() })
-      try { await attempt(set); }
+      const attempt = async a => navigator.share({ files: a, title: ttl, text: msg() });
+      const rep = (e, w) => { try { window.__reportErr && window.__reportErr('PDF share ' + w + ': ' + ((e && e.name) || '') + ' ' + ((e && e.message) || e) + ' · ' + ds.length + ' קבצים · ' + Math.round(blobs.reduce((n, b) => n + b.size, 0) / 1024) + 'KB'); } catch (x) {} };
+      // 17.12: באנדרואיד, כשההכנה לוקחת כמה שניות, הטלפון "שוכח" את הלחיצה ולא פותח את חלון השיתוף.
+      // במקום "לחצו שוב" (שמכין הכול מחדש ונתקע שוב) – הקובץ כבר מוכן, ונפתח כפתור גדול שהלחיצה עליו משתפת מיד.
+      const tapToShare = a => new Promise(res => {
+        const ov = document.createElement('div'); ov.className = 'shr-ov'; ov.dir = 'rtl';
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'shr-go'; go.textContent = '📤 הקובץ מוכן – לחצו כאן לשיתוף';
+        const no = document.createElement('button'); no.type = 'button'; no.className = 'shr-no'; no.textContent = 'ביטול';
+        const end = r => { ov.remove(); res(r); };
+        go.onclick = () => { navigator.share({ files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { rep(e, 'tap'); toast('השיתוף נכשל: ' + ((e && e.message) || (e && e.name) || e)); } end('fail'); }); };
+        no.onclick = () => end('cancel');
+        ov.append(go, no); document.body.appendChild(ov);
+      });
+      let ok = false;
+      try { await attempt(set); ok = true; }
       catch (e) {
         if (e && e.name === 'AbortError') return;
-        if (e && e.name === 'NotAllowedError' && set !== fls) { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; }
-        if (set === fls) {
-          try { await attempt(plain); unlockDl(ds); return; }
-          catch (e2) { if (e2 && e2.name === 'AbortError') return; if (e2 && e2.name === 'NotAllowedError') { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; } throw e2; }
-        }
-        throw e;
+        if (e && e.name === 'NotAllowedError') { ok = (await tapToShare(set)) === 'ok'; }
+        else if (set === fls) {
+          rep(e, 'long-name');
+          try { await attempt(plain); ok = true; }
+          catch (e2) {
+            if (e2 && e2.name === 'AbortError') return;
+            if (e2 && e2.name === 'NotAllowedError') ok = (await tapToShare(plain)) === 'ok';
+            else { rep(e2, 'plain'); throw e2; }
+          }
+        } else { rep(e, 'plain'); throw e; }
       }
-      unlockDl(ds);
+      if (ok) unlockDl(ds);
     } else { for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); } unlockDl(ds); }
   };
   // "הורדת PDF למכשיר" נפתחת רק אחרי שיתוף שהושלם (שיתוף קודם, הורדה אחר כך).
@@ -5105,6 +5122,10 @@ window.HOME_ROW2 = true;
 .dark .mtt small,html.dark .mtt small{color:#a8a29e}
 /* 17.12 תמונות שהמנהל צירף לתקלה – לצפייה בלבד */
 .mtt-ph{display:block;width:100%;margin:-4px 0 10px;padding:8px 12px;border-radius:11px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.shr-ov{position:fixed;inset:0;z-index:100005;background:rgba(15,23,42,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+.shr-go{width:min(420px,100%);min-height:72px;border:0;border-radius:18px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font:inherit;font-size:20px;font-weight:900;box-shadow:0 10px 30px rgba(22,163,74,.5);cursor:pointer;animation:shrp 1.6s ease-in-out infinite}
+@keyframes shrp{50%{transform:scale(1.03)}}
+.shr-no{border:0;border-radius:12px;padding:12px 26px;background:#fff;color:#334155;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
 #mt-phfab{position:fixed;inset-inline-start:14px;bottom:86px;z-index:9990;border:0;border-radius:999px;padding:10px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(234,88,12,.45);cursor:pointer}
 #mt-phv{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
 #mt-phv .mtv-h{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;color:#fff;font-weight:800}
