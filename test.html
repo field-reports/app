@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.16-5';
+const APP_VER = '2026.12.17-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -5077,6 +5077,17 @@ window.HOME_ROW2 = true;
 .dark #mt-tasks h4,html.dark #mt-tasks h4{color:#fdba74}
 .dark .mtt,html.dark .mtt{background:#1c1917;border-color:#7c2d12;color:#f5f5f4}
 .dark .mtt small,html.dark .mtt small{color:#a8a29e}
+/* 17.12 תמונות שהמנהל צירף לתקלה – לצפייה בלבד */
+.mtt-ph{display:block;width:100%;margin:-4px 0 10px;padding:8px 12px;border-radius:11px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+#mt-phfab{position:fixed;inset-inline-start:14px;bottom:86px;z-index:9990;border:0;border-radius:999px;padding:10px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(234,88,12,.45);cursor:pointer}
+#mt-phv{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
+#mt-phv .mtv-h{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff;font-weight:800}
+#mt-phv .mtv-h button{margin-inline-start:auto;border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#111;font:inherit;font-weight:800}
+#mt-phv .mtv-l{flex:1;overflow:auto;padding:0 10px 20px;display:flex;flex-direction:column;gap:12px;align-items:center}
+#mt-phv img{max-width:100%;border-radius:10px;background:#222}
+#mt-phv .mtv-z{position:fixed;inset:0;z-index:100003;background:#000;overflow:auto;display:flex;align-items:center;justify-content:center}
+#mt-phv .mtv-z img{max-width:none;width:180%}
+.dark .mtt-ph,html.dark .mtt-ph{background:#1c1917;color:#fdba74}
 </style>
 <script>
 /* ===== 16.12 תחזוקת HOT – תקלות שהמנהל העלה ושייך לטכנאי (בניסיון) =====
@@ -5084,7 +5095,7 @@ window.HOME_ROW2 = true;
    שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
    הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
 (() => {
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются' }); } catch (e) {}
   const LS = 'mt_tasks_cache';
   let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
   let busy = false, pend = null;
@@ -5114,7 +5125,46 @@ window.HOME_ROW2 = true;
     if (t.fault_type && (!t.category || t.category === 'תקלות')) { S.hm1 = 'תקלות'; if (t.fault_type === 'Optical Issue') S.hm2 = 'Optical Issue'; else if (t.fault_type === 'SP') S.mtClose = 'SP'; }
     draw(); scrollTo(0, 0);
   }
+  // 17.12 תמונות שהמנהל צירף לתקלה (task-photos) – קישורים זמניים, לצפייה בלבד
+  const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
+  const nPh = t => (t && Array.isArray(t.photos) ? t.photos.length : 0);
+  async function showPhotos(t) {
+    if (!nPh(t) || document.getElementById('mt-phv')) return;
+    const ov = document.createElement('div'); ov.id = 'mt-phv'; ov.dir = 'rtl';
+    const hd = document.createElement('div'); hd.className = 'mtv-h';
+    const ttl = document.createElement('span'); ttl.textContent = '📷 ' + tr('תמונות התקלה') + (t.ticket ? ' · ' + t.ticket : '');
+    const cl = document.createElement('button'); cl.type = 'button'; cl.textContent = tr('סגור'); cl.onclick = () => ov.remove();
+    hd.append(ttl, cl);
+    const ls = document.createElement('div'); ls.className = 'mtv-l'; ls.textContent = '⏳';
+    ls.style.color = '#fff';
+    ov.append(hd, ls); document.body.appendChild(ov);
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0;
+      const r = await fetch(SB_URL + '/storage/v1/object/sign/task-photos', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 3600, paths: t.photos }) });
+      if (!r.ok) throw 0;
+      const js = await r.json(); ls.textContent = '';
+      js.forEach(x => {
+        const u = x.signedURL || x.signedUrl; if (!u) return;
+        const im = document.createElement('img'); im.alt = ''; im.src = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u;
+        im.onclick = () => { const z = document.createElement('div'); z.className = 'mtv-z'; const zi = document.createElement('img'); zi.src = im.src; z.appendChild(zi); z.onclick = () => z.remove(); ov.appendChild(z); };
+        ls.appendChild(im);
+      });
+    } catch (e) { ls.textContent = tr('אין קליטה – אי אפשר לטעון את התמונות'); }
+  }
+  function fab() {
+    try {
+      const old = document.getElementById('mt-phfab');
+      const t = typeof i === 'number' && i >= 0 && S && S.mtTask ? tasks.find(x => x.id === S.mtTask) : null;
+      if (!nPh(t) || document.getElementById('fa-login')) { if (old) old.remove(); return; }
+      const txt = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')';
+      if (old && old.dataset.id === t.id) return;
+      if (old) old.remove();
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'mt-phfab'; b.dataset.id = t.id; b.textContent = txt;
+      b.onclick = () => showPhotos(t); document.body.appendChild(b);
+    } catch (e) {}
+  }
   function paint() {
+    fab();
     try {
       const old = document.getElementById('mt-tasks');
       const pilot = !!(getSess() || {}).hotMt;
@@ -5122,7 +5172,7 @@ window.HOME_ROW2 = true;
       const used = usedHere(), list = tasks.filter(t => !used.has(t.id));
       const anchor = document.getElementById('hotmt-btn');
       if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
-      const sig = list.map(t => t.id).join(',') + '|' + pend;
+      const sig = list.map(t => t.id + ':' + nPh(t)).join(',') + '|' + pend;
       if (old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
       if (old) old.remove();
       const box = document.createElement('div'); box.id = 'mt-tasks'; box.dataset.sig = sig;
@@ -5138,6 +5188,7 @@ window.HOME_ROW2 = true;
         const go = document.createElement('span'); go.className = 'mtt-go'; go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←';
         b.append(tx, go); b.onclick = () => openTask(t);
         box.appendChild(b);
+        if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
       });
       anchor.parentNode.insertBefore(box, anchor.nextSibling);
     } catch (e) {}
