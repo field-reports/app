@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-2';
+const APP_VER = '2026.12.17-3';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -5107,12 +5107,16 @@ window.HOME_ROW2 = true;
 .mtt-ph{display:block;width:100%;margin:-4px 0 10px;padding:8px 12px;border-radius:11px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
 #mt-phfab{position:fixed;inset-inline-start:14px;bottom:86px;z-index:9990;border:0;border-radius:999px;padding:10px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(234,88,12,.45);cursor:pointer}
 #mt-phv{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
-#mt-phv .mtv-h{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff;font-weight:800}
-#mt-phv .mtv-h button{margin-inline-start:auto;border:0;border-radius:10px;padding:8px 14px;background:#fff;color:#111;font:inherit;font-weight:800}
-#mt-phv .mtv-l{flex:1;overflow:auto;padding:0 10px 20px;display:flex;flex-direction:column;gap:12px;align-items:center}
-#mt-phv img{max-width:100%;border-radius:10px;background:#222}
-#mt-phv .mtv-z{position:fixed;inset:0;z-index:100003;background:#000;overflow:auto;display:flex;align-items:center;justify-content:center}
-#mt-phv .mtv-z img{max-width:none;width:180%}
+#mt-phv .mtv-h{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;color:#fff;font-weight:800}
+.mtv-x{margin-inline-start:auto;border:0;border-radius:12px;padding:11px 18px;background:#fff;color:#111;font:inherit;font-weight:900;font-size:16px;cursor:pointer;min-height:44px}
+#mt-phv .mtv-l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;align-items:center}
+#mt-phv .mtv-l img{max-width:100%;border-radius:10px;background:#222;cursor:zoom-in}
+.mtv-sv{border:0;border-radius:12px;padding:11px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;min-height:44px}
+.mtv-l .mtv-it{display:flex;flex-direction:column;gap:6px;align-items:stretch;width:100%;max-width:640px}
+.mtv-z{position:fixed;inset:0;z-index:100003;background:#000;display:flex;flex-direction:column}
+.mtv-z .mtv-h{display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px}
+.mtv-z .mtv-zb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom;display:flex;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+.mtv-z .mtv-zb img{max-width:100%;max-height:100%;object-fit:contain}
 .dark .mtt-ph,html.dark .mtt-ph{background:#1c1917;color:#fdba74}
 </style>
 <script>
@@ -5121,7 +5125,7 @@ window.HOME_ROW2 = true;
    שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
    הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
 (() => {
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз' }); } catch (e) {}
   const LS = 'mt_tasks_cache';
   let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
   let busy = false, pend = null;
@@ -5154,26 +5158,61 @@ window.HOME_ROW2 = true;
   // 17.12 תמונות שהמנהל צירף לתקלה (task-photos) – קישורים זמניים, לצפייה בלבד
   const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
   const nPh = t => (t && Array.isArray(t.photos) ? t.photos.length : 0);
+  // 17.12 (תיקון): חלון התמונות נסגר בכפתור "סגור" גדול (מתחת לשורת הסטטוס של האייפון) וגם בכפתור "חזרה" של הטלפון
+  const layers = []; let orphans = 0;
+  function openLayer(el) { document.body.appendChild(el); layers.push(el); try { history.pushState({ mtph: 1 }, ''); } catch (e) {} }
+  function closeTop() {
+    const el = layers[layers.length - 1]; if (!el) return;
+    try { history.back(); } catch (e) {}
+    // אם "חזרה" לא הגיע – סוגרים בכל זאת, ומתעלמים מה"חזרה" הבאה שתגיע
+    setTimeout(() => { if (layers[layers.length - 1] === el) { layers.pop(); el.remove(); orphans++; } }, 450);
+  }
+  addEventListener('popstate', e => {
+    if (layers.length) { layers.pop().remove(); e.stopImmediatePropagation(); return; }
+    if (orphans > 0) { orphans--; e.stopImmediatePropagation(); }
+  }, true);
+  // שמירה לגלריה: באייפון נפתח חלון השיתוף → "שמור תמונה"; באנדרואיד – שיתוף/הורדה לגלריה
+  async function saveImg(url, name) {
+    try {
+      const b = await (await fetch(url)).blob();
+      const f = new File([b], name, { type: b.type || 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        try { await navigator.share({ files: [f] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 30000);
+      toast(tr('התמונה נשמרה'));
+    } catch (e) { toast(tr('השמירה נכשלה – נסה שוב')); }
+  }
+  const svBtn = (url, name) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mtv-sv'; b.textContent = '⬇️ ' + tr('שמור לגלריה'); b.onclick = ev => { ev.stopPropagation(); saveImg(url, name); }; return b; };
+  const xBtn = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mtv-x'; b.textContent = '✕ ' + tr('סגור'); b.onclick = ev => { ev.stopPropagation(); closeTop(); }; return b; };
   async function showPhotos(t) {
     if (!nPh(t) || document.getElementById('mt-phv')) return;
     const ov = document.createElement('div'); ov.id = 'mt-phv'; ov.dir = 'rtl';
     const hd = document.createElement('div'); hd.className = 'mtv-h';
     const ttl = document.createElement('span'); ttl.textContent = '📷 ' + tr('תמונות התקלה') + (t.ticket ? ' · ' + t.ticket : '');
-    const cl = document.createElement('button'); cl.type = 'button'; cl.textContent = tr('סגור'); cl.onclick = () => ov.remove();
-    hd.append(ttl, cl);
+    hd.append(ttl, xBtn());
     const ls = document.createElement('div'); ls.className = 'mtv-l'; ls.textContent = '⏳';
     ls.style.color = '#fff';
-    ov.append(hd, ls); document.body.appendChild(ov);
+    ov.append(hd, ls); openLayer(ov);
     try {
       const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0;
       const r = await fetch(SB_URL + '/storage/v1/object/sign/task-photos', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 3600, paths: t.photos }) });
       if (!r.ok) throw 0;
       const js = await r.json(); ls.textContent = '';
-      js.forEach(x => {
+      js.forEach((x, k) => {
         const u = x.signedURL || x.signedUrl; if (!u) return;
+        const fname = 'תקלה ' + String(t.ticket || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.jpg';
         const im = document.createElement('img'); im.alt = ''; im.src = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u;
-        im.onclick = () => { const z = document.createElement('div'); z.className = 'mtv-z'; const zi = document.createElement('img'); zi.src = im.src; z.appendChild(zi); z.onclick = () => z.remove(); ov.appendChild(z); };
-        ls.appendChild(im);
+        im.onclick = () => {
+          const z = document.createElement('div'); z.className = 'mtv-z'; z.dir = 'rtl';
+          const zh = document.createElement('div'); zh.className = 'mtv-h'; zh.style.gap = '10px'; zh.append(svBtn(im.src, fname), xBtn());
+          const zb = document.createElement('div'); zb.className = 'mtv-zb';
+          const zi = document.createElement('img'); zi.src = im.src; zi.alt = ''; zb.appendChild(zi);
+          z.append(zh, zb); openLayer(z);
+        };
+        const it = document.createElement('div'); it.className = 'mtv-it'; it.append(im, svBtn(im.src, fname));
+        ls.appendChild(it);
       });
     } catch (e) { ls.textContent = tr('אין קליטה – אי אפשר לטעון את התמונות'); }
   }
