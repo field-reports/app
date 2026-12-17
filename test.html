@@ -1236,7 +1236,9 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-8';
+const APP_VER = '2026.12.17-9';
+const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
+const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1655,7 +1657,7 @@ const normalizeS = () => {
     if (S.wk === 'תחזוקה' && S.sub === 'הרחבות') delete S.sub;
     if (S.acts && S.acts.includes('החלפת Pigtail')) S.acts = S.acts.filter(x => x !== 'החלפת Pigtail');
   } else {
-    /* ניסיון: תחזוקת HOT כמו IBC – כולל העתקות */
+    if (S.wk === 'תחזוקה' && S.co === 'HOT' && S.sub === 'העתקות') delete S.sub;   // ב-HOT אין העתקות
     if (S.wk === 'לקוח עסקי') S.wk = 'הקמות';
     if (S.wk === 'התקנת פנל') { S.wk = 'הקמות'; S.ks = 'התקנת פנל'; }
   }
@@ -2927,7 +2929,7 @@ async function _saveWorkRecord(out, ph) {
 
   const record = {
     id, createdAt, updatedAt: nowStr, ts: Date.now(),
-    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent,
+    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent, src: WK_SRC,
     meta: {
       contractor: S.contractor || '', date: S.date || '',
       project: S.project || 'עבודה ללא שם', city: S.city || '',
@@ -2974,7 +2976,9 @@ async function _saveWorkRecord(out, ph) {
 let autoSendBusy = false;
 async function sendPendingWorks(manual) {
   if (autoSendBusy || navigator.onLine === false || !getSess()) return;
-  const pend = savedWorks.filter(w => w && w.sent === false && w.data);
+  // 17.12: כל אפליקציה שולחת רק עבודות שנוצרו בה (שתיהן באותו מכשיר חולקות את אותו אחסון).
+  // עבודה ישנה בלי סימון – שייכת לאפליקציה הרגילה.
+  const pend = savedWorks.filter(w => w && w.sent === false && w.data && ((w.src || 'live') === WK_SRC));
   if (!pend.length) return;
   autoSendBusy = true;
   let okCount = 0;
@@ -3344,6 +3348,7 @@ function savedWorksSection() {
   const q = searchQ.trim().toLowerCase();
 
   const filtered = savedWorks.filter(w => {
+    if (w && (w.src || 'live') !== WK_SRC) return false;   // 17.12: רק העבודות של האפליקציה הזו
     const m = w.meta || {};
     if (filterCo !== 'הכל' && m.co !== filterCo) return false;
     if (!q) return true;
@@ -4256,7 +4261,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   if (!('fetch' in window) || location.protocol !== 'https:') return;
   let base = null, pending = false, bar = null, checking = false;
   const sig = async () => {
-    const r = await fetch('./test.html?_v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+    const r = await fetch('./' + (IS_TEST ? 'test.html' : 'index.html') + '?_v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
     if (!r.ok) return null;
     return (r.headers.get('etag') || '') + '|' + (r.headers.get('last-modified') || '') + '|' + (r.headers.get('content-length') || '');
   };
@@ -4838,7 +4843,7 @@ document.addEventListener('click', e => {
   sbFetch = function (url, opts) {
     try {
       const m = ((opts && opts.method) || 'GET').toUpperCase();
-      if (/\/rest\/v1\/reports(\?|$)/.test(url) && (m === 'POST' || m === 'PATCH') && opts.body) {
+      if (IS_TEST && /\/rest\/v1\/reports(\?|$)/.test(url) && (m === 'POST' || m === 'PATCH') && opts.body) {
         const b = JSON.parse(opts.body);
         if (b && typeof b === 'object' && !Array.isArray(b)) {
           let d = b.details;

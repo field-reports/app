@@ -1236,7 +1236,9 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-1';
+const APP_VER = '2026.12.17-9';
+const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
+const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1674,7 +1676,7 @@ const stepsRaw = () => {
   ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: R().buildKinds })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
   ];
 };
-const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : st.extraLbl || 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
+const steps = () => (window.withUnits || (a => a))(stepsRaw()).map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : st.extraLbl || 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
 
 
 /* ===== יישובים: השלמה אוטומטית (datalist) + אזהרה רכה על שם שלא ברשימה ===== */
@@ -2150,19 +2152,27 @@ function fld(x, o) {
       ...(x.t === 'num' ? (x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet || x.lets ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
     });
     ip.value = o[x.k] || '';
+    if (x.maxLen) ip.maxLength = x.maxLen;   // 16.12 (תחזוקת HOT – פתרון חופשי עד 50 תווים)
+    if (x.lock) { ip.readOnly = true; ip.dir = 'ltr'; ip.style.textAlign = 'right'; }
     if (x.ro) { const cn = (getSess() || {}).contractor || ''; ip.value = cn; o[x.k] = cn; ip.readOnly = true; ip.setAttribute('aria-readonly', 'true'); ip.className = 'ro-fld'; }
     const fv = svgIcon(ICONS.check, 14);
     fv.setAttribute('class', 'fv' + (String(o[x.k] || '').trim() ? ' on' : ''));
     if (L.firstChild) L.firstChild.append(fv);
     const pjUp = () => x.k === 'project' && o.co === 'HOT' && o.dept !== 'hotmt';
+    // 14.12: תחזוקת HOT – "מתחם" רק אותיות גדולות באנגלית, מספרים ומקף
+    const mtPj = () => x.k === 'project' && o.dept === 'hotmt';
+    const mtFix = v => String(v || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (mtPj()) { ip.setAttribute('autocapitalize', 'characters'); ip.setAttribute('autocorrect', 'off'); ip.setAttribute('spellcheck', 'false'); ip.dir = 'ltr'; ip.placeholder = 'אותיות באנגלית, מספרים ומקף'; if (ip.value !== mtFix(ip.value)) { ip.value = mtFix(ip.value); o[x.k] = ip.value; } }
     if (pjUp()) { ip.setAttribute('autocapitalize', 'characters'); if (/[a-z]/.test(ip.value)) { ip.value = ip.value.toUpperCase(); o[x.k] = ip.value; } }
     ip.oninput = () => {
       if (x.t === 'addr' && /\d/.test(ip.value)) ip.value = ip.value.replace(/\d/g, '');   // כתובת: בלי מספרים (מספר הבית בשדה נפרד)
       // 14.12: HOT אופטיקה – בשם הפרויקט אין אותיות קטנות באנגלית (הופכות לגדולות), כל השאר כרגיל
+      if (mtPj() && ip.value !== mtFix(ip.value)) { const p0 = ip.selectionStart, fx = mtFix(ip.value), lost = ip.value.length - fx.length; ip.value = fx; try { const c = Math.max(0, (p0 || 0) - lost); ip.setSelectionRange(c, c); } catch (e) {} }
       if (pjUp() && /[a-z]/.test(ip.value)) { const p0 = ip.selectionStart, p1 = ip.selectionEnd; ip.value = ip.value.toUpperCase(); try { ip.setSelectionRange(p0, p1); } catch (e) {} }
       // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
       if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
       else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP.-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
+      if (x.maxLen && ip.value.length > x.maxLen) ip.value = ip.value.slice(0, x.maxLen);
       o[x.k] = ip.value;
       fv.classList.toggle('on', !!ip.value.trim());
       if (ip.value.trim()) { const g = ip.closest('.field-group'); if (g) g.classList.remove('miss'); }
@@ -2186,6 +2196,7 @@ function fld(x, o) {
       });
     }
     b = (x.t === 'city' || x.t === 'addr') && !x.ro ? suggestBox(ip, x, o, fv) : ip;
+    if (x.btn) b = h('div', { cls: 'scan-row' }, ip, h('button', { type: 'button', cls: 'scan-btn', onclick: () => { x.btn.fn(o); draw(); } }, x.btn.t));
     if (x.scan && !x.ro && ['IBC', 'RIMON'].includes(S.co)) b = h('div', { cls: 'scan-row' }, ip, h('button', { type: 'button', cls: 'scan-btn', onclick: () => scanInto(ip) }, svgIcon(ICONS.cam, 18), 'סריקה'));
     if (x.t === 'date' && !x.ro) {
       // תצוגת תאריך משלנו (26/11/2026, משמאל לימין) מעל השדה המובנה, כי באייפון השדה המובנה מציג את הסדר מבולבל
@@ -2354,7 +2365,8 @@ async function loadProfile() {
     if (!cur || tok === SB_KEY) return true;
     const sub = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
     const hd2 = { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } };
-    let r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name,lang&id=eq.' + encodeURIComponent(sub), hd2);   // lang – שפת ממשק (אם העמודה קיימת)
+    let r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name,lang,hot_mt&id=eq.' + encodeURIComponent(sub), hd2);   // hot_mt – פיילוט תחזוקת HOT (14.12)
+    if (!r.ok) r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name,lang&id=eq.' + encodeURIComponent(sub), hd2);   // lang – שפת ממשק (אם העמודה קיימת)
     if (!r.ok) r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role,full_name&id=eq.' + encodeURIComponent(sub), hd2);
     if (!r.ok) r = await fetch(SB_URL + '/rest/v1/profiles?select=contractor_name,role&id=eq.' + encodeURIComponent(sub), hd2);   // עמודת שם מלא עוד לא קיימת
     if (!r.ok) return true;
@@ -2366,6 +2378,7 @@ async function loadProfile() {
     cur.fullName = (j[0] && j[0].full_name) || '';
     const prevLang = cur.lang || 'he';
     cur.lang = (j[0] && j[0].lang) || 'he';
+    cur.hotMt = !!(j[0] && j[0].hot_mt);   // 14.12 רק משתמשי הפיילוט רואים "תחזוקת HOT"
     setSess(cur);
     if (cur.lang !== prevLang) { if (cur.lang === 'ru') I18N.on(); else location.reload(); }
   } catch (e) {}
@@ -2389,7 +2402,7 @@ window.I18N_RU = {
   'פתיחת ארונית': 'Вскрытие шкафа', 'פתיחת קלוז׳רים': 'Вскрытие муфт', 'תמונות הפעלה': 'Фото активации',
   'תמונות וקבצים': 'Фото и файлы', 'תמונות – פתיחת קלוז׳רים': 'Фото – вскрытие муфт', 'תמונות – ': 'Фото – ',
   // פרטים ראשוניים
-  'קבלן מבצע': 'Подрядчик', 'תאריך ביצוע': 'Дата выполнения', 'שם פרויקט/מפה': 'Проект / карта',
+  'קבלן מבצע': 'Подрядчик', 'תאריך ביצוע': 'Дата выполнения', 'שם פרויקט/מפה': 'Проект / карта', 'מתחם': 'Комплекс', "מס' טיקט": '№ тикета', "מס' הזמנה בזק": '№ заказа Безек', 'סוג סגירת התקלה': 'Тип закрытия неисправности', 'פתרון': 'Решение',
   'עיר': 'Город', 'כתובת': 'Адрес', 'מספר בית': 'Номер дома', 'למשל 10 או 10א': 'например 10 или 10א', 'חברה': 'Компания',
   // סוגי עבודה
   'הקמות': 'Монтаж', 'לקוח עסקי': 'Бизнес-клиент', 'תחזוקה': 'Обслуживание', 'ציר הזנה': 'Магистраль (фидер)',
@@ -2505,7 +2518,7 @@ window.I18N_RU = {
   'ההודעה הועתקה – הדביקו בצ׳אט': 'Сообщение скопировано – вставьте в чат', 'לא הצלחתי להעתיק': 'Не удалось скопировать',
   'ה-PDF מוכן, לחצו שוב על שיתוף': 'PDF готов, нажмите «Поделиться» ещё раз', 'העתק הודעה (להדבקה בוואטסאפ)': 'Копировать сообщение (для WhatsApp)',
   'הקובץ נשמר': 'Файл сохранён', 'שיתוף': 'Поделиться', 'שיתוף PDF (עם תמונות)': 'Поделиться PDF (с фото)', 'הורדת PDF ארון + PDF הפעלה': 'Скачать PDF шкафа + PDF активации',
-  'הורדת PDF למכשיר': 'Скачать PDF', 'שמירה בשם…': 'Сохранить как…', 'שמירה בשם… (בחירת נתיב)': 'Сохранить как… (выбор папки)', 'מכין…': 'Подготовка…', 'שגיאה:': 'Ошибка:',
+  'הורדת PDF למכשיר': 'Скачать PDF', 'שמירה בשם…': 'Сохранить как…', 'שמירה בשם… (בחירת נתיב)': 'Сохранить как… (выбор папки)', 'מכין…': 'Подготовка…', 'שגיאה:': 'Ошибка:', '📤 הקובץ מוכן – לחצו כאן לשיתוף': '📤 Файл готов – нажмите, чтобы поделиться', 'ביטול': 'Отмена', 'השיתוף נכשל:': 'Не удалось поделиться:', 'ה-PDF מוכן, לחצו שוב על שיתוף': 'PDF готов, нажмите «Поделиться» ещё раз',
   '✓ נשמר אוטומטית ב-': '✓ Автосохранение ', 'הטיוטה נשמרה': 'Черновик сохранён', 'דיווח ללא שם': 'Отчёт без названия', 'טיוטה פעילה': 'Активный черновик',
   'שלב': 'Шаг', 'המשך טיוטה': 'Продолжить черновик', 'בטוח? מחק': 'Точно? Удалить', 'מחיקה': 'Удалить',
   '🔄 יש גרסה חדשה – האפליקציה תתעדכן אחרי שתסיים את הדיווח': '🔄 Есть новая версия – приложение обновится после завершения отчёта', 'עדכן עכשיו': 'Обновить сейчас',
@@ -2891,7 +2904,7 @@ async function _saveWorkRecord(out, ph) {
       body: JSON.stringify(body)
     });
 
-    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S) } });
+    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
 
     let supResponse = await postReport(detailsPayload);
     if (!supResponse.ok) {
@@ -2916,7 +2929,7 @@ async function _saveWorkRecord(out, ph) {
 
   const record = {
     id, createdAt, updatedAt: nowStr, ts: Date.now(),
-    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent,
+    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent, src: WK_SRC,
     meta: {
       contractor: S.contractor || '', date: S.date || '',
       project: S.project || 'עבודה ללא שם', city: S.city || '',
@@ -2963,9 +2976,9 @@ async function _saveWorkRecord(out, ph) {
 let autoSendBusy = false;
 async function sendPendingWorks(manual) {
   if (autoSendBusy || navigator.onLine === false || !getSess()) return;
-  // 17.12: עבודות "תחזוקת HOT" (נשמרו בגרסת הניסיון – אותו מכשיר, אותו אחסון) נשלחות רק משם.
-  // האפליקציה הזו לא מכירה אותן, ושליחה מכאן דרסה את הדיווח בגרסה בלי פרטי התחזוקה.
-  const pend = savedWorks.filter(w => w && w.sent === false && w.data && !w.data.dept);
+  // 17.12: כל אפליקציה שולחת רק עבודות שנוצרו בה (שתיהן באותו מכשיר חולקות את אותו אחסון).
+  // עבודה ישנה בלי סימון – שייכת לאפליקציה הרגילה.
+  const pend = savedWorks.filter(w => w && w.sent === false && w.data && ((w.src || 'live') === WK_SRC));
   if (!pend.length) return;
   autoSendBusy = true;
   let okCount = 0;
@@ -3071,7 +3084,7 @@ function summary() {
     catch (e) { if (e && e.name === 'AbortError') return; window.open('https://wa.me/?text=' + encodeURIComponent(txt()), '_blank'); }
   };
 
-  const PS = pdfSet(out, ph, 'report-' + (S.date || ''), () => LAST_GPS, S._phm);
+  const PS = pdfSet(out, ph, 'report-' + (S.date || ''), () => LAST_GPS, S._phm, () => editingId || (saved && saved.id));
 
   return [
     h('div', { cls: 'step-header' }, h('h2', {}, 'סיכום הדיווח'), h('div', { cls: 'step-sub' }, 'לחיצה על שורה מחזירה אותך לעריכה שלה')),
@@ -3246,7 +3259,7 @@ function backupRow() {
 function savedWorkDetail(w) {
   const { out, ph } = w.data ? lines(w.data) : { out: w.lines || [], ph: [] };
   const txt = () => 'דוח ביצוע עבודה ' + w.id + '\n' + out.filter(l => !PHCNT(l)).map(([a, b]) => a + ': ' + b).join('\n');
-  const PS = pdfSet(out, ph, 'report-' + ((w.meta && w.meta.date) || w.id), () => w.gps, w.data && w.data._phm);
+  const PS = pdfSet(out, ph, 'report-' + ((w.meta && w.meta.date) || w.id), () => w.gps, w.data && w.data._phm, () => w.id);
 
   const editWork = () => {
     if (!w.data) { toast('לא ניתן לערוך רשומה ישנה ללא נתוני מקור'); return; }
@@ -3335,7 +3348,7 @@ function savedWorksSection() {
   const q = searchQ.trim().toLowerCase();
 
   const filtered = savedWorks.filter(w => {
-    if (w && w.data && w.data.dept) return false;   // 17.12: עבודות תחזוקת HOT – רק בגרסת הניסיון (כאן אי אפשר לפתוח / לערוך / לשלוח אותן נכון)
+    if (w && (w.src || 'live') !== WK_SRC) return false;   // 17.12: רק העבודות של האפליקציה הזו
     const m = w.meta || {};
     if (filterCo !== 'הכל' && m.co !== filterCo) return false;
     if (!q) return true;
@@ -3652,7 +3665,7 @@ const draw = (preserveFocus = false) => {
       h('div', { cls: 'step-header' }, h('h2', {}, s.title)),
       errs.length ? h('div', { cls: 'err' }, errs.map(e => h('div', {}, '• ' + e))) : null,
       progCard(s),
-      h('div', { cls: 'card' }, s.fields.filter(x => vis(x, S)).map(x => fld(x, S))),
+      h('div', { cls: 'card' }, s.fields.filter(x => vis(x, S) && !x.hid).map(x => fld(x, S))),
       h('div', { cls: 'actions-stack sticky-next' },
         h('button', {
           cls: 'btn',
@@ -3858,9 +3871,23 @@ function docsOf(out, ph) {
 // הודעת וואטסאפ קצרה שמצורפת לקובצי ה-PDF: פרויקט, עיר, כתובת, ארונית/קלוז׳ר עם מספר, הפעלה
 function waSummary(out, gps) {
   const g = re => (out.find(l => re.test(l[0])) || [])[1];
+  // 14.12 תחזוקת HOT (תקלות / הרחבות): ההודעה בפורמט של מחלקת התחזוקה בלבד
+  const hm = g(/^קטגוריה$/);
+  if ((hm === 'תקלות' || hm === 'הרחבות') && out.some(l => l[0] === "מס' טיקט")) {
+    const v = re => String(g(re) || '').trim();
+    return ["*מס' טיקט: " + v(/^מס' טיקט$/) + '*', '\u200F━━━━━━━━━━━━',
+      '*מתחם:* ' + v(/^(מתחם|שם פרויקט(\/מפה)?)$/), '*עיר:* ' + v(/^עיר$/), '*רחוב:* ' + v(/^כתובת$/), '*בית:* ' + v(/^מספר בית$/),
+      '*ארונית:* ' + v(/^מספר ארונית$/), '*סוג העבודה:* ' + (hm === 'תקלות' ? 'תקלה' : 'הרחבה'),
+      ...(hm === 'תקלות' ? ['*זיהוי תקלה:* ' + v(/^סוג תקלה$/)] : []),
+      // 16.12 (ב): הרחבות → ציר הזנה – שורה לכל קלוז׳ר (עד 9)
+      ...out.filter(l => /^קלוז׳ר \d – מס' קלוז׳ר$/.test(l[0])).map(l => { const j = l[0].match(/\d/)[0]; return "*קלוז׳ר " + j + ':* ' + String(l[1]).trim() + ' · היתוכים: ' + v(new RegExp('^קלוז׳ר ' + j + ' – כמות היתוכים$')); }),
+      "*מס' הזמנה בזק:* " + v(/^מס' הזמנה בזק$/), ...(hm === 'תקלות' ? ['*סוג סגירת התקלה:* ' + v(/^סוג סגירת התקלה$/)] : []),
+      // 16.12: פתרון – האפשרויות שנבחרו (קרע סיב עם ה"בין/ל" שהטכנאי השלים) + טקסט חופשי
+      '*פתרון:* ' + [v(/^פתרון$/).replace(/איתור קרע סיב בין ___ ל ___|איתור קרע בסיב/, 'איתור קרע בסיב מ־' + (v(/^מנקודה$/) || v(/^איתור קרע סיב – בין$/)) + ' עד ' + (v(/^עד נקודה$/) || v(/^איתור קרע סיב – ל$/))), v(/^פתרון – טקסט חופשי/)].filter(Boolean).join(' · ')].join('\n');
+  }
   const L = [];
   const hn = g(/^מספר בית$/), en = g(/^כניסה$/);
-  const pj = g(/^שם פרויקט(\/מפה)?$/), city = g(/^עיר$/), ad = g(/^כתובת$/);
+  const pj = g(/^(שם פרויקט(\/מפה)?|מתחם)$/), city = g(/^עיר$/), ad = g(/^כתובת$/);
   if (pj) L.push('פרויקט: ' + pj);
   if (city) L.push('עיר: ' + city);
   if (ad) L.push('כתובת: ' + [ad, hn, en ? 'כניסה ' + en : ''].filter(Boolean).join(' '));
@@ -3890,14 +3917,39 @@ function waName(out, fallback) {
   const hn = g(/^מספר בית$/), loc = out.find(l => /^מספר (גוב|עמוד|פילר|פעמון|קלוז׳ר \(הוט\))$/.test(l[0])), cab = g(/^מספר ארונית$/);
   const cls = out.filter(l => /^קלוז׳ר \d+$/.test(l[0])).map(l => ((l[1] || '').match(/מספר קלוז׳ר: ([^·]+)/) || [])[1]).filter(Boolean).map(x => x.trim());
   const act = out.some(l => /הפעלה/.test(l[0]) && /^כולל/.test(l[1]) && !/^צילום|תמונ/.test(l[0]));
-  const parts = [g(/^שם פרויקט(\/מפה)?$/), g(/^עיר$/), [g(/^כתובת$/), hn].filter(Boolean).join(' '),
+  const parts = [g(/^(שם פרויקט(\/מפה)?|מתחם)$/), g(/^עיר$/), [g(/^כתובת$/), hn].filter(Boolean).join(' '),
     cab ? 'ארונית ' + cab : '', loc ? locTxt(loc) : '', cls.length ? 'קלוז׳ר ' + cls.join(',') : '', act ? 'הפעלה' : '', g(/^תאריך ביצוע$/)]
     .map(x => String(x || '').trim()).filter(Boolean);
   const n = parts.join(' - ').replace(/"/g, '״').replace(/[^\u0590-\u05FFA-Za-z0-9 \-_.,()'׳״]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
   return n || fallback;
 }
 const PDF_SHARED = new Set();   // קובצי PDF ששותפו (כדי לפתוח את "הורדת PDF למכשיר" גם אחרי שהמסך נבנה מחדש)
-function pdfSet(out, ph, base, gpsFn, phm) {
+/* 17.12 סימון "שותף" – אחרי שיתוף שהושלם נרשם בשרת (report_shares) מתי שותף כל קובץ, כדי שאתר הניהול
+   יסמן דיווחים שלא שותפו. נשמר קודם בתור במכשיר ונשלח כשיש קליטה. אם משהו נכשל – השיתוף עצמו לא נפגע. */
+const SHQ = 'share_q';
+function markShared(rid, parts, via) {
+  try {
+    if (!rid || !parts || !parts.length) return;
+    const q = jget(SHQ, []);
+    parts.forEach(p => { if (!q.some(x => x.report_id === rid && x.part === p)) q.push({ report_id: String(rid), part: p, via: via || 'share', at: new Date().toISOString() }); });
+    jset(SHQ, q.slice(-300)); flushShared();
+  } catch (e) {}
+}
+let _shBusy = false;
+async function flushShared() {
+  if (_shBusy || navigator.onLine === false) return;
+  const q = jget(SHQ, []); if (!q.length) return;
+  _shBusy = true;
+  try {
+    const tok = await authToken(); if (!tok || tok === SB_KEY) return;
+    const r = await fetch(SB_URL + '/rest/v1/report_shares?on_conflict=report_id,part', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify(q.map(x => ({ report_id: x.report_id, part: x.part, via: x.via, shared_at: x.at }))) });
+    if (r.ok) { const left = jget(SHQ, []).filter(x => !q.some(y => y.report_id === x.report_id && y.part === x.part)); jset(SHQ, left); }
+  } catch (e) {} finally { _shBusy = false; }
+}
+setTimeout(flushShared, 5000); setInterval(flushShared, 120000);
+addEventListener('online', () => setTimeout(flushShared, 2000));
+function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
   base = waName(out, base);
   const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title, { phm: phm || {}, gps: gpsFn }) }));
   docs.forEach(d => d.p.catch(() => {}));
@@ -3906,7 +3958,7 @@ function pdfSet(out, ph, base, gpsFn, phm) {
   const msg = () => waSummary(out, gpsFn && gpsFn());
   const copyMsg = async quiet => {
     const t = msg();
-    try { await navigator.clipboard.writeText(t); if (!quiet) toast('ההודעה הועתקה – הדביקו בצ׳אט'); return true; }
+    try { await navigator.clipboard.writeText(t); if (!quiet) { toast('ההודעה הועתקה – הדביקו בצ׳אט'); try { markShared(ridFn && ridFn(), docs.map(d => d.name || 'דוח'), 'copy'); } catch (e) {} } return true; }
     catch (e) { if (!quiet) toast('לא הצלחתי להעתיק'); return false; }
   };
   const share = async (ttl, idxs) => {
@@ -3917,18 +3969,35 @@ function pdfSet(out, ph, base, gpsFn, phm) {
     const plain = blobs.map((b, k) => new File([b], 'report-' + (k + 1) + '.pdf', { type: 'application/pdf' }));
     const set = [fls, plain].find(a => navigator.canShare && navigator.canShare({ files: a }));
     if (set) {
-      const attempt = async a => navigator.share({ files: a, title: ttl, text: msg() })
-      try { await attempt(set); }
+      const attempt = async a => navigator.share({ files: a, title: ttl, text: msg() });
+      const rep = (e, w) => { try { window.__reportErr && window.__reportErr('PDF share ' + w + ': ' + ((e && e.name) || '') + ' ' + ((e && e.message) || e) + ' · ' + ds.length + ' קבצים · ' + Math.round(blobs.reduce((n, b) => n + b.size, 0) / 1024) + 'KB'); } catch (x) {} };
+      // 17.12: באנדרואיד, כשההכנה לוקחת כמה שניות, הטלפון "שוכח" את הלחיצה ולא פותח את חלון השיתוף.
+      // במקום "לחצו שוב" (שמכין הכול מחדש ונתקע שוב) – הקובץ כבר מוכן, ונפתח כפתור גדול שהלחיצה עליו משתפת מיד.
+      const tapToShare = a => new Promise(res => {
+        const ov = document.createElement('div'); ov.className = 'shr-ov'; ov.dir = 'rtl';
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'shr-go'; go.textContent = '📤 הקובץ מוכן – לחצו כאן לשיתוף';
+        const no = document.createElement('button'); no.type = 'button'; no.className = 'shr-no'; no.textContent = 'ביטול';
+        const end = r => { ov.remove(); res(r); };
+        go.onclick = () => { navigator.share({ files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { rep(e, 'tap'); toast('השיתוף נכשל: ' + ((e && e.message) || (e && e.name) || e)); } end('fail'); }); };
+        no.onclick = () => end('cancel');
+        ov.append(go, no); document.body.appendChild(ov);
+      });
+      let ok = false;
+      try { await attempt(set); ok = true; }
       catch (e) {
         if (e && e.name === 'AbortError') return;
-        if (e && e.name === 'NotAllowedError' && set !== fls) { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; }
-        if (set === fls) {
-          try { await attempt(plain); unlockDl(ds); return; }
-          catch (e2) { if (e2 && e2.name === 'AbortError') return; if (e2 && e2.name === 'NotAllowedError') { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; } throw e2; }
-        }
-        throw e;
+        if (e && e.name === 'NotAllowedError') { ok = (await tapToShare(set)) === 'ok'; }
+        else if (set === fls) {
+          rep(e, 'long-name');
+          try { await attempt(plain); ok = true; }
+          catch (e2) {
+            if (e2 && e2.name === 'AbortError') return;
+            if (e2 && e2.name === 'NotAllowedError') ok = (await tapToShare(plain)) === 'ok';
+            else { rep(e2, 'plain'); throw e2; }
+          }
+        } else { rep(e, 'plain'); throw e; }
       }
-      unlockDl(ds);
+      if (ok) unlockDl(ds);
     } else { for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); } unlockDl(ds); }
   };
   // "הורדת PDF למכשיר" נפתחת רק אחרי שיתוף שהושלם (שיתוף קודם, הורדה אחר כך).
@@ -3942,6 +4011,7 @@ function pdfSet(out, ph, base, gpsFn, phm) {
   const dlBtns = [];
   const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } })();
   const unlockDl = ds => {
+    try { markShared(ridFn && ridFn(), (ds || docs).map(d => d.name || 'דוח'), 'share'); } catch (e) {}
     (ds || docs).forEach(d => { PDF_SHARED.add(docKey(d)); try { sessionStorage.setItem(docKey(d), '1'); } catch (e) {} });
     if (!docs.every(docDone)) { if (docs.length > 1) toast('כדי להוריד – יש לשתף גם את ה-PDF השני'); return; }
     PDF_SHARED.add(shKey); try { sessionStorage.setItem(shKey, '1'); } catch (e) {} shared = true; [...dlBtns, ...[...document.querySelectorAll('button.locked')].filter(b => b.dataset.shkey === shKey)].forEach(b => { b.disabled = false; b.classList.remove('locked'); const n = b.querySelector('.lockhint'); if (n) n.remove(); }); };
@@ -4066,7 +4136,7 @@ const flash = () => {
 };
 
 const wd = () => {
-  // 14.12: טיוטה נשמרת רק אחרי שהתחילו למלא את הדיווח – מרגע שהוקלד שם הפרויקט
+  // 14.12: טיוטה נשמרת רק אחרי שהתחילו למלא את הדיווח – מרגע שהוקלד שם הפרויקט / המתחם
   if (i >= 0 && !saved && !viewingWork && Object.keys(S).length > 1 && String(S.project || '').trim()) {
     draft = { S: JSON.parse(JSON.stringify(S)), i, t: Date.now() };
     // 14.12: באייפון השמירה נקטעת כשעוברים למצלמה / וואטסאפ – מנסים שוב (עד 3 פעמים), ורק אז נרשמת שגיאה
@@ -4191,7 +4261,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   if (!('fetch' in window) || location.protocol !== 'https:') return;
   let base = null, pending = false, bar = null, checking = false;
   const sig = async () => {
-    const r = await fetch('./index.html?_v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+    const r = await fetch('./' + (IS_TEST ? 'test.html' : 'index.html') + '?_v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
     if (!r.ok) return null;
     return (r.headers.get('etag') || '') + '|' + (r.headers.get('last-modified') || '') + '|' + (r.headers.get('content-length') || '');
   };
@@ -4239,7 +4309,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 </script>
 <script>
 /* תג "גרסת ניסיון" – מוצג רק כשהקובץ נפתח בכתובת index-new.html (לא מופיע כשהוא הופך לגרסה הרגילה) */
-if (/index-new\.html/.test(location.pathname)) window.addEventListener('load', () => {
+if (/(index-new|test)\.html/.test(location.pathname)) window.addEventListener('load', () => {
   const t = document.createElement('div');
   t.textContent = 'גרסת ניסיון';
   t.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:99998;background:#b45309;color:#fff;padding:4px 10px;border-radius:999px;font:700 12px Heebo,Arial,sans-serif;opacity:.9;pointer-events:none';
@@ -4464,7 +4534,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
   }
 
   async function makeXlsx(rows, a, b) {
-    const skip = new Set(['קבלן', 'קבלן מבצע', 'תאריך', 'תאריך ביצוע', 'חברה', 'שם פרויקט/מפה', 'עיר', 'כתובת']);
+    const skip = new Set(['קבלן', 'קבלן מבצע', 'תאריך', 'תאריך ביצוע', 'חברה', 'שם פרויקט/מפה', 'מתחם', 'עיר', 'כתובת']);
     const cols = [];
     rows.forEach(r => r.lines.forEach(l => { const k = String(l[0] || '').trim(); if (k && !skip.has(k) && !cols.includes(k)) cols.push(k); }));
     const head = ['מזהה', 'תאריך', 'חברה', 'פרויקט / מפה', 'עיר', 'כתובת', 'סטטוס', 'הערת מנהל', ...cols];
@@ -4594,7 +4664,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
    שם הקובץ, השיתוף, וכפתור ההורדה שנפתח רק אחרי שיתוף. */
 (() => {
   const BLUE = '#0f4c81', INK = '#0f172a', LINE = '#cbd5e1', HEAD = '#f1f5f9', FONT = 'Arial, Helvetica, sans-serif';
-  const GEN = /^(קבלן( מבצע)?|תאריך( ביצוע)?|(בחירת )?חברה|סוג עבודה|שם פרויקט(\/מפה)?|עיר|כתובת|מספר בית)$/;
+  const GEN = /^(קבלן( מבצע)?|תאריך( ביצוע)?|(בחירת )?חברה|סוג עבודה|שם פרויקט(\/מפה)?|מתחם|עיר|כתובת|מספר בית)$/;
   const isoD = v => { const m = /^\s*(\d{4})-(\d{2})-(\d{2})\s*$/.exec(String(v)); return m ? lrm(m[3] + '/' + m[2] + '/' + m[1]) : String(v == null ? '' : v); };
   const rr = (x, a, b, w, h2, r) => { x.beginPath(); x.moveTo(a + r, b); x.lineTo(a + w - r, b); x.quadraticCurveTo(a + w, b, a + w, b + r); x.lineTo(a + w, b + h2 - r); x.quadraticCurveTo(a + w, b + h2, a + w - r, b + h2); x.lineTo(a + r, b + h2); x.quadraticCurveTo(a, b + h2, a, b + h2 - r); x.lineTo(a, b + r); x.quadraticCurveTo(a, b, a + r, b); x.closePath(); };
 
@@ -4619,7 +4689,7 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
     const hasGrp = lines.some(l => l[2] === 'gen');
     const gen = lines.filter(l => hasGrp ? l[2] === 'gen' : GEN.test(String(l[0]).trim()));
     const det = lines.filter(l => !gen.includes(l));
-    const proj = (lines.find(l => /^שם פרויקט(\/מפה)?$/.test(String(l[0]).trim())) || [])[1];
+    const proj = (lines.find(l => /^(שם פרויקט(\/מפה)?|מתחם)$/.test(String(l[0]).trim())) || [])[1];
 
     // שורה בטבלה: עמודת כותרת מימין (רקע אפור), ערך משמאל
     const row = (a, b, bold, head) => {
@@ -4767,7 +4837,249 @@ document.addEventListener('click', e => {
 })();
 </script>
 <script>
-/* ===== 15.12: עריכת פק"ע שכבר נשלחה מעדכנת את הדיווח באתר =====
+/* גרסת ניסיון: כל דיווח שנשלח מכאן מסומן details.test = true (אתר הניהול לא סופר אותו בחיובים) */
+(() => {
+  const orig = sbFetch;
+  sbFetch = function (url, opts) {
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (IS_TEST && /\/rest\/v1\/reports(\?|$)/.test(url) && (m === 'POST' || m === 'PATCH') && opts.body) {
+        const b = JSON.parse(opts.body);
+        if (b && typeof b === 'object' && !Array.isArray(b)) {
+          let d = b.details;
+          if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
+          b.details = Object.assign({}, d && typeof d === 'object' ? d : {}, { test: true });
+          opts = Object.assign({}, opts, { body: JSON.stringify(b) });
+        }
+      }
+    } catch (e) {}
+    return orig(url, opts);
+  };
+})();
+</script>
+<style>
+#hotmt-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:10px 0 0;padding:11px 14px;border-radius:14px;
+  border:1.5px solid #f97316;background:linear-gradient(135deg,#fff7ed,#ffedd5);color:#c2410c;font:700 15px inherit;font-family:inherit;cursor:pointer}
+#hotmt-btn:active,#units-btn:active{transform:scale(.98)}
+#units-btn{display:block;width:100%;margin:6px 0 14px;padding:13px;border-radius:14px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:800 16px inherit;font-family:inherit;cursor:pointer}
+.dark #units-btn,html.dark #units-btn{background:#431407;color:#fdba74}
+.dark #hotmt-btn,html.dark #hotmt-btn{background:#431407;color:#fdba74;border-color:#c2410c}
+/* מסך הבית (בניסיון, 13.12): ערכת שטח והעבודות שלי בשורה אחת, חצי-חצי. ערכת שטח בצורה של כפתורי HOT והאקסל (מסגרת צבעונית), בכחול */
+.home-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.home-row2 > button{margin:0 !important;width:100%;min-height:58px;padding:10px 8px !important;font-size:14px !important;line-height:1.25;text-align:center}
+.home-row2 > .btn.ghost{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px;border:1.5px solid #3b82f6;background:linear-gradient(135deg,#eff6ff,#dbeafe);color:#1d4ed8;font-weight:700;box-shadow:none}
+.dark .home-row2 > .btn.ghost,html.dark .home-row2 > .btn.ghost{background:#0b1e3f;color:#93c5fd;border-color:#1d4ed8}
+.home-row2 > .btn.ghost svg{flex:0 0 auto}
+</style>
+<script>
+window.HOME_ROW2 = true;
+/* ===== מחלקת תחזוקת HOT (בניסיון, גרסה ראשונית) =====
+   כפתור נפרד במסך הבית "תחזוקת HOT" – כל הטכנאים רואים אותו. משם נכנסים לדיווח תחזוקה ב-HOT
+   – כרגע רק "יחידות עבודה" לפי מחירון HOT (+ הערות).
+   בדיווח הרגיל שום דבר לא משתנה (תחזוקה ב-HOT נשארת מוסתרת שם). */
+(() => {
+  try { CO_RULES.HOT.mtSubs = ['תקלות', 'הרחבות', 'העתקות']; } catch (e) {}   // משמש רק את מסלול הכפתור
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תחזוקת HOT': 'Обслуживание HOT', 'יחידות עבודה': 'Рабочие единицы',
+    'בחירת עבודה': 'Выбор работы', 'קטגוריה': 'Категория', 'סוג תקלה': 'Тип неисправности', 'סוג הרחבה': 'Тип расширения',
+    'תקלות': 'Неисправности', 'הרחבות': 'Расширения', 'צירי הזנה': 'Магистрали', 'עוצמות אור': 'Мощность сигнала',
+    'הרחבות ארון במתחם': 'Расширение шкафа на объекте', 'ציר הזנה': 'Магистраль', 'איתור תקלה': 'Поиск неисправности', 'תאור התקלה': 'Описание неисправности',
+    'הרחבת ארון ראשי': 'Расширение главного шкафа', 'מס׳ עבודה זמני': '№ временной работы', "מס' קלוז׳ר": '№ муфты', 'כמות היתוכים': 'Количество сварок',
+    'מנקודה': 'От точки', 'עד נקודה': 'До точки', 'איתור קרע בסיב': 'Поиск обрыва волокна', 'למשל קלוז׳ר / ארונית / עמוד': 'напр. муфта / шкаф / столб', 'פתרון – טקסט חופשי (עד 50 תווים)': 'Решение – свободный текст (до 50 символов)' }); } catch (e) {}
+
+  /* 14.12 – עץ הבחירה (בסיס): תקלות → עוצמות אור / Optical Issue ; הרחבות → הרחבות ארון במתחם / ציר הזנה ; צירי הזנה (ישר לסעיפים).
+     בכל לחצן אחרון נפתחת רשימת סעיפי המחירון. HP-30..33 הוסרו. "איתור תקלה" – ראשון, רק תחת תקלות. */
+  const ST = 'בחירת עבודה';
+  const TREE = { 'תקלות': ['עוצמות אור', 'Optical Issue'], 'הרחבות': ['הרחבת ארון ראשי', 'ציר הזנה'], 'צירי הזנה': [] };   // 16.12: "הרחבות ארון במתחם" ← "הרחבת ארון ראשי"
+  // 16.12 – פתרון (חובה): אפשרויות לבחירה בתקלות ובהרחבת ארון ראשי; בהרחבות → ציר הזנה הפתרון קבוע
+  const BRK = 'איתור קרע בסיב', BRK_OLD = 'איתור קרע סיב בין ___ ל ___';   // 16.12: שם חדש; BRK_OLD – לטיוטות ישנות
+  const hasBrk = () => (S.mtSolT || []).some(x => x === BRK || x === BRK_OLD);
+  const SOL_FIX = ['תיקון נזק בארונית', 'החלפת מפצל תקול', 'תיקון היתוך בארונית', 'תיקון ארונית מזינה', 'חיבור כבל אחרי תשתיות', BRK];
+  const SOL_EXT = ['הוספת מפצל 1:4', 'הוספת מפצל 1:8', 'הוספת פיגטייל'];
+  const SOL_FEED = 'ניתוב סיב בציר הזנה';
+  const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
+  const leaf = () => { const a = TREE[S.hm1]; if (!a) return false; return a.length ? a.includes(S.hm2) : true; };
+
+  const U = [
+    { k: 'atk', t: 'איתור תקלה', only: () => S.hm1 === 'תקלות', i: [
+      ['', 'איתור תקלה', 'כמות', 'ATK']] },
+    { k: 'foo', t: 'פתיחת כבל, ניקוי והכנסה לקלוז׳ר', i: [
+      ['FOO-2', 'כבל 12 סיב'], ['FOO-4', 'כבל 36 סיב'], ['FOO-7', 'כבל 72 סיב'], ['FOO-10', 'כבל 144 סיב'], ['FOO-12', 'כבל 288 סיב']] },
+    { k: 'drop', t: 'הכנת כבל להשמטה', i: [
+      ['FOO-17', 'כבל 6 עד 144 סיב'], ['FOO-18', 'כבל 145 עד 576 סיב']] },
+    { k: 'fos', t: 'היתוכים', i: [
+      ['FOS-1', 'סיב אופטי בודד'], ['FOS-2', 'כבל 12 סיב'], ['FOS-3', 'כבל 24 סיב'], ['FOS-4', 'כבל 36 סיב'], ['FOS-7', 'כבל 72 סיב'], ['FOS-10', 'כבל 144 סיב'], ['FOS-12', 'כבל 288 סיב']] },
+    { k: 'foc', t: 'קלוז׳רים וארוניות', i: [
+      ['FOC-1', 'אספקה והתקנת קלוז׳ר 400A4 (1–48 סיב)'], ['FOC-2', 'אספקה והתקנת קלוז׳ר 400B4 (49–96 סיב)'], ['FOC-3', 'אספקה והתקנת קלוז׳ר 400D5 (96–288 סיב)'],
+      ['FOC-11', 'אספקה והתקנת ארונית 12 סיבים למקלט אופטי'], ['FOC-13', 'פתיחה וסגירה של קלוז׳ר קיים']] },
+    { k: 'pnl', t: 'פאנלים (כולל ריתוך מלא)', i: [
+      ['FOC-15', 'Patch panel 1U 24 fiber SC/APC'], ['FOC-16', 'Patch panel 2U 36 fiber SC/APC']] },
+    { k: 'foe', t: 'מפצלים ו-MUX', i: [
+      ['FOE-5', 'מפצל אופטי 1:4 עם קונקטורים'], ['FOE-6', 'מפצל אופטי 1:8 עם קונקטורים'], ['FOE-8', 'MUX CWDM']] },
+    { k: 'fot', t: 'בדיקות OTDR (1310 ו-1550, שני כיוונים)', i: [
+      ['FOT-1', 'סיב בודד'], ['FOT-2', 'כבל 12 סיב']] },
+    { k: 'hp', t: 'הקפצת צוות', i: [
+      ['FOC-14', 'הקפצת צוות אופטיקה (לשעה, כולל שישי ושבת)', 'שעות']] }
+  ];
+  const optOf = it => it[0] ? it[0] + ' · ' + it[1] : it[1];
+  const keyOf = it => it[3] || it[0];
+  const gOn = g => !g.only || g.only();
+  const isHotMt = () => S.dept === 'hotmt';
+
+  window.withUnits = arr => {
+    try {
+      if (!isHotMt()) return arr;
+      S.co = 'HOT'; S.wk = 'תחזוקה';
+      // "בחירת חברה" + "סוג עבודה" נעולים: נכנסים לשלב "סוג תחזוקה" כשדות קבועים (כדי שיופיעו בדוח)
+      let out = arr.slice();
+      const take = t => { const k = out.findIndex(s => s && s.title === t); if (k < 0) return []; const fl = out[k].fields; out.splice(k, 1); return fl; };
+      const lock = (fl, v) => fl.map(x => ({ ...x, o: [v], hid: 1 }));   // נשמרים בדוח, לא מוצגים במסך
+      const fixed = [...lock(take('בחירת חברה'), 'HOT'), ...lock(take('סוג עבודה'), 'תחזוקה')];
+      const m = out.findIndex(s => s && s.title === 'סוג תחזוקה');
+      // 12.12: בשלב ראשון רק יחידות עבודה – בלי תקלות / הרחבות / העתקות (תמונות וסדר הדיווח ייקבעו עם מנהל הפעילות)
+      delete S.sub;
+      if (S.hm2 === 'הרחבות ארון במתחם') S.hm2 = 'הרחבת ארון ראשי';   // טיוטות מלפני 16.12
+      if (S.hm2 && !(TREE[S.hm1] || []).includes(S.hm2)) delete S.hm2;
+      const feedExt = S.hm1 === 'הרחבות' && S.hm2 === 'ציר הזנה';
+      if (feedExt) S.mtSolF = SOL_FEED;
+      const tree = [
+        f('hm1', 'choice', 'קטגוריה', { o: Object.keys(TREE) }),
+        // 14.12: מספר טיקט – חובה מיד אחרי בחירת הקטגוריה (בכל השלוש)
+        // 16.12: בצירי הזנה – אפשר במקום טיקט "מס׳ עבודה זמני" (כפתור רושם תאריך ושעת פתיחה כולל שניות)
+        f('mtTk', 'num', "מס' טיקט", { digits: true, opt: S.hm1 === 'צירי הזנה' && !!S.mtTmp, show: () => !!S.hm1 }),
+        f('mtTmp', 'text', 'מס׳ עבודה זמני', { lock: 1, ph: 'לחץ על הכפתור – נרשם תאריך ושעה', opt: !!String(S.mtTk || '').trim(), show: () => S.hm1 === 'צירי הזנה',
+          btn: { get t() { return S.mtTmp ? '✓ נרשם' : '⏱️ מס׳ עבודה זמני'; }, fn: () => { if (!S.mtTmp) S.mtTmp = stamp(); } } }),
+        // 16.12 (ב): צירי הזנה – כמות קלוז׳רים עד 9; לכל קלוז׳ר שלבי פרטים ותמונות משלו
+        f('mtNFc', 'count', 'כמות קלוז׳רים', { min: 1, max: 9, show: () => S.hm1 === 'צירי הזנה' }),
+        f('hm2', 'choice', () => S.hm1 === 'תקלות' ? 'סוג תקלה' : 'סוג הרחבה', { o: [], show: () => !!(TREE[S.hm1] || []).length })
+      ];
+      { const j = tree.findIndex(x => x.k === 'hm2'); tree[j] = { ...tree[j], get o() { return TREE[S.hm1] || []; } }; }
+      // 14.12: פרטי הודעת התחזוקה – רק בתקלות ובהרחבות (צירי הזנה בינתיים בלי)
+      const msgOn = () => S.hm1 === 'תקלות' || S.hm1 === 'הרחבות';
+      tree.push(
+        f('mtCab', 'num', 'מספר ארונית', { dash: true, pLet: true, ph: 'ספרות, האות P, מקף (-) ונקודה (.)', show: msgOn }),
+        f('mtBz', 'text', "מס' הזמנה בזק", { opt: 1, show: msgOn }),
+        // 16.12: סוג סגירת התקלה – רק בתקלות (בהרחבות לא צריך)
+        f('mtClose', 'choice', 'סוג סגירת התקלה', { o: ['Vertical', 'SP'], show: () => S.hm1 === 'תקלות' }),
+        // 16.12: הרחבות → ציר הזנה: מס' קלוז׳ר + כמות היתוכים (חובה), פתרון קבוע
+        // 16.12 (ב): עד 9 קלוז׳רים – לכל אחד מס' קלוז׳ר + כמות היתוכים (חובה) ובדיקת OTDR (תמונה, לא חובה)
+        f('mtNCl', 'count', 'כמות קלוז׳רים', { min: 1, max: 9, show: () => feedExt }),
+        ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(j => {
+          const sh = () => feedExt && (S.mtNCl || 0) >= j, L = 'קלוז׳ר ' + j + ' – ';
+          return [f(j === 1 ? 'mtClN' : 'mtClN' + j, 'num', L + "מס' קלוז׳ר", { alpha: true, ph: 'ספרות, אנגלית ומקף', show: sh }),
+            f(j === 1 ? 'mtFus' : 'mtFus' + j, 'num', L + 'כמות היתוכים', { digits: true, show: sh }),
+            f('ph:hm:otdr:' + j, 'photo', L + 'בדיקת OTDR (לא חובה)', { opt: 1, show: sh })];
+        }),
+        f('mtSolF', 'choice', 'פתרון', { o: [SOL_FEED], show: () => feedExt }),
+        // 16.12: פתרון – חובה, אפשר לבחור כמה
+        f('mtSolT', 'multi', 'פתרון', { o: SOL_FIX, show: () => S.hm1 === 'תקלות' }),
+        f('mtBrA', 'text', 'מנקודה', { ph: 'למשל קלוז׳ר / ארונית / עמוד', show: () => S.hm1 === 'תקלות' && hasBrk() }),
+        f('mtBrB', 'text', 'עד נקודה', { ph: 'למשל קלוז׳ר / ארונית / עמוד', show: () => S.hm1 === 'תקלות' && hasBrk() }),
+        f('mtSolX', 'text', 'פתרון – טקסט חופשי (עד 50 תווים)', { opt: 1, maxLen: 50, show: () => S.hm1 === 'תקלות' }),
+        f('mtSolE', 'multi', 'פתרון', { o: SOL_EXT, show: () => S.hm1 === 'הרחבות' && S.hm2 === 'הרחבת ארון ראשי' })
+      );
+      if (m >= 0) out[m] = { ...out[m], title: ST, fields: [...fixed, ...tree] };
+      out = out.filter(s => s && (s.title === 'פרטים ראשוניים' || s.title === ST));
+      // 14.12: בתחזוקת HOT בלבד – "שם פרויקט/מפה" נקרא "מתחם" (השדה עצמו נשאר project)
+      out = out.map(s => s && s.title === 'פרטים ראשוניים' ? { ...s, fields: s.fields.map(x => x.k === 'project' ? { ...x, l: 'מתחם' } : x) } : s);
+      // יחידות עבודה – בתוך שלב "תחזוקת HOT", נפתחות בכפתור. כמות של סעיף שנבחר מוצגת תמיד (ונכנסת לדוח)
+      const uf = [];
+      U.forEach(g => {
+        if (!gOn(g)) delete S['u:' + g.k];
+        uf.push(f('u:' + g.k, 'multi', g.t, { o: g.i.map(optOf), opt: 1, show: () => !!S._uOpen && leaf() && gOn(g) }));
+        g.i.forEach(it => {
+          const sh = () => leaf() && gOn(g) && (S['u:' + g.k] || []).includes(optOf(it));
+          // איתור תקלה: במקום כמות – "תאור התקלה" חובה, מקלדת רגילה
+          uf.push(keyOf(it) === 'ATK' ? f('uq:ATK', 'text', 'תאור התקלה', { show: sh })
+            : f('uq:' + keyOf(it), 'num', optOf(it) + ' – ' + (it[2] || 'כמות'), { digits: true, show: sh }));
+        });
+      });
+      const m2 = out.findIndex(s => s && s.title === ST);
+      if (m2 >= 0) out[m2] = { ...out[m2], fields: [...out[m2].fields, ...uf] };
+      // 14.12 – שלבי תמונות לפי הבחירה (הכל חובה; שדה "תמונות נוספות" חופשי נוסף אוטומטית לכל שלב)
+      // 16.12: צירי הזנה – כל מה שיש באופטיקה תחת "ציר הזנה" (מיקום, סוג קלוז׳ר, היתוכים וכבלים, תמונות קלוז׳ר)
+      // 16.12 (ב): לכל קלוז׳ר (עד 9) שלב פרטים + שלב תמונות. קלוז׳ר 1 שומר את המפתחות הרגילים (loc, ct, fus...)
+      if (S.hm1 === 'צירי הזנה') {
+        const nF = Math.min(9, Math.max(1, S.mtNFc || 1));
+        for (let j = 1; j <= nF; j++) {
+          const K = k => j === 1 ? k : 'c' + j + ':' + k, V = k => S[K(k)], L = 'קלוז׳ר ' + j + ' – ';
+          out.push({ title: 'קלוז׳ר ' + j + ' – פרטים', fields: [
+            f(K('loc'), 'choice', L + 'גוב או עמוד', { o: ['גוב', 'עמוד', 'אחר'] }),
+            f(K('locNum'), 'num', () => L + 'מספר ' + (V('loc') || ''), { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => V('loc') === 'גוב' || V('loc') === 'עמוד' }),
+            f(K('locO'), 'text', L + 'פירוט מיקום (אחר)', { show: () => V('loc') === 'אחר' }),
+            f(K('ct'), 'choice', L + 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }),
+            f(K('ctFor'), 'text', L + 'פתיחה סגירה עבור', { show: () => V('ct') === 'פתיחה סגירה' }),
+            f(K('fus'), 'num', L + 'כמות היתוכים בקלוז׳ר'),
+            f(K('nc'), 'count', L + 'כמות הכנסת כבלים'),
+            f(K('cables'), 'rows', 'קלוז׳ר ' + j + ' – כבל', { n: K('nc'), cols: [f('t', 'choice', 'סוג כבל', { o: CB }), f('n', 'num', 'מספר כבל', { dash: true, alpha: true, ph: 'אנגלית, ספרות ומקף' })] })
+          ] });
+          out.push({ title: 'קלוז׳ר ' + j + ' – תמונות', fields: CL_PH.map(l => f(j === 1 ? 'ph:' + l : 'ph:c' + j + ':' + l, 'photo', L + l)) });
+        }
+      }
+      if (leaf()) {
+        const has = c => U.some(g => gOn(g) && (S['u:' + g.k] || []).some(v => v.startsWith(c + ' ·')));
+        const PH = (title, key, list) => out.push({ title, fields: list.map((l, j) => f('ph:hm:' + key + ':' + (j + 1), 'photo', l)) });
+        if (S.hm1 === 'תקלות') PH('תמונות – תיקון בארונית', 'fix', ['תמונה של נזק בארונית', 'תיקון בארונית – תמונה מקרוב', 'תיקון בארונית – תמונה מרחוק', 'תיקון בארונית – תמונה עם צב״ד', 'תיקון בארונית – תמונה עם דמוקס', 'תמונה של OTDR']);
+        if (S.hm2 === 'הרחבת ארון ראשי') PH('תמונות – הרחבת ארון', 'ext', ['תמונה של ארון עם מפצל נוסף', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
+        if (has('FOC-11')) PH('תמונות – ארונית (FOC-11)', 'f11', ['ארונית כולל כבלים', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
+        if (['FOC-1', 'FOC-2', 'FOC-3', 'FOC-13'].some(has)) PH('תמונות – קלוז׳ר', 'cl', ['מגש היתוכים', 'קלוז׳ר סגור', 'קלוז׳ר תלוי', 'סביבת עבודה מרחוק']);
+        if (['FOC-15', 'FOC-16'].some(has)) PH('תמונות – Patch panel', 'pp', ['פנל פתוח', 'פנל תלוי במקום']);
+      }
+      out.push(NOTES);
+      return out;
+    } catch (e) { return arr; }
+  };
+
+  // כפתור "תחזוקת HOT" במסך הבית, מתחת ל"דיווח חדש"
+  let pend = false;
+  function startHotMt() {
+    if (draft && !pend) { pend = true; paintBtn(); setTimeout(() => { pend = false; paintBtn(); }, 4000); return; }
+    pend = false;
+    newRep();
+    S.dept = 'hotmt'; S.co = 'HOT'; S.wk = 'תחזוקה';
+    draw(); scrollTo(0, 0);
+  }
+  function paintBtn() {
+    try {
+      const old = document.getElementById('hotmt-btn');
+      let pilot = false; try { pilot = !!(getSess() || {}).hotMt; } catch (e) {}   // 14.12 פיילוט – רק משתמשים מסומנים באתר הניהול
+      const home = pilot && typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const anchor = document.querySelector('#app .hero-actions');
+      if (!home || !anchor) { if (old) old.remove(); return; }
+      const txt = draft && pend ? 'הטיוטה תוחלף · לחץ שוב להמשך' : '🛠️ תחזוקת HOT';
+      if (old && old.parentNode === anchor) { if (old.textContent !== txt) old.textContent = txt; return; }
+      if (old) old.remove();
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'hotmt-btn'; b.textContent = txt; b.onclick = startHotMt;
+      const main = anchor.querySelector('button.btn');
+      if (main && main.nextSibling) anchor.insertBefore(b, main.nextSibling); else anchor.appendChild(b);
+    } catch (e) {}
+  }
+  // כפתור "יחידות עבודה" בשלב "תחזוקת HOT" (אחרי סוג התחזוקה)
+  const nSel = () => U.reduce((n, g) => n + ((S['u:' + g.k] || []).length), 0);
+  function paintUnitsBtn() {
+    try {
+      const old = document.getElementById('units-btn');
+      let st = null; try { st = typeof i === 'number' && i >= 0 && isHotMt() ? steps()[i] : null; } catch (e) {}
+      if (!st || st.title !== ST || !leaf()) { if (old) old.remove(); return; }
+      const groups = document.querySelectorAll('#app .field-group');
+      // 16.12: אחרי השדה האחרון שלפני רשימות היחידות (העץ, הטיקט ופרטי ההודעה)
+      const nPre = st.fields.filter(x => !x.hid && vis(x, S)).findIndex(x => /^uq?:/.test(x.k));
+      const after = groups[(nPre < 0 ? groups.length : nPre) - 1]; if (!after) return;
+      const n = nSel();
+      const txt = S._uOpen ? '✓ סיום בחירת יחידות' + (n ? ' (' + n + ')' : '') : '🧾 יחידות עבודה' + (n ? ' · ' + n + ' נבחרו' : '');
+      if (old && old.previousElementSibling === after) { if (old.textContent !== txt) old.textContent = txt; return; }
+      if (old) old.remove();
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'units-btn'; b.textContent = txt;
+      b.onclick = () => { S._uOpen = !S._uOpen; draw(); setTimeout(() => { const x = document.getElementById('units-btn'); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); };
+      after.parentNode.insertBefore(b, after.nextSibling);
+    } catch (e) {}
+  }
+  const start = () => { const app = document.getElementById('app'); if (!app) return setTimeout(start, 500); new MutationObserver(() => { paintBtn(); paintUnitsBtn(); }).observe(app, { childList: true, subtree: true }); paintBtn(); paintUnitsBtn(); };
+  start(); setInterval(() => { paintBtn(); paintUnitsBtn(); }, 1500);
+})();
+</script>
+
+<script>
+/* ===== בניסיון (15.12): עריכת פק"ע שכבר נשלחה מעדכנת את הדיווח באתר =====
    עד היום השרת דחה עריכה ("כבר קיים") והעריכה נשארה רק בטלפון. עכשיו: הדיווח באתר מתעדכן, חוזר ל"ממתין לאישור",
    ובאתר הניהול מופיע "פק"ע שנערכה" עם מה שהשתנה. דיווח שסומן "לא אושר" ממשיך במסלול התיקון הקיים. */
 (() => {
@@ -4796,6 +5108,210 @@ document.addEventListener('click', e => {
     } catch (e) {}
     return r;
   };
+})();
+</script>
+<style>
+/* 16.12 תקלות שהוקצו לטכנאי – תחזוקת HOT (בניסיון) */
+#mt-tasks{margin:12px 0 4px;padding:12px;border-radius:16px;border:1.5px solid #f97316;background:linear-gradient(135deg,#fff7ed,#ffedd5)}
+#mt-tasks h4{margin:0 0 8px;font-size:15px;color:#c2410c;display:flex;align-items:center;gap:6px}
+#mt-tasks h4 i{font-style:normal;background:#ea580c;color:#fff;border-radius:999px;padding:1px 9px;font-size:13px}
+.mtt{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:start;margin:0 0 8px;padding:11px 12px;border-radius:13px;border:1px solid #fed7aa;background:#fff;color:#1f2937;font:inherit;cursor:pointer}
+.mtt:last-child{margin-bottom:0}
+.mtt:active{transform:scale(.98)}
+.mtt .mtt-b{flex:1;min-width:0}
+.mtt b{display:block;font-size:15px}
+.mtt small{display:block;color:#6b7280;font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtt .mtt-go{flex:0 0 auto;background:#ea580c;color:#fff;border-radius:10px;padding:7px 12px;font-weight:800;font-size:14px}
+.mtt.pend .mtt-go{background:#7c2d12}
+.dark #mt-tasks,html.dark #mt-tasks{background:#431407;border-color:#c2410c}
+.dark #mt-tasks h4,html.dark #mt-tasks h4{color:#fdba74}
+.dark .mtt,html.dark .mtt{background:#1c1917;border-color:#7c2d12;color:#f5f5f4}
+.dark .mtt small,html.dark .mtt small{color:#a8a29e}
+/* 17.12 תמונות שהמנהל צירף לתקלה – לצפייה בלבד */
+.mtt-ph{display:block;width:100%;margin:-4px 0 10px;padding:8px 12px;border-radius:11px;border:1.5px dashed #f97316;background:#fff7ed;color:#c2410c;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.shr-ov{position:fixed;inset:0;z-index:100005;background:rgba(15,23,42,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
+.shr-go{width:min(420px,100%);min-height:72px;border:0;border-radius:18px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font:inherit;font-size:20px;font-weight:900;box-shadow:0 10px 30px rgba(22,163,74,.5);cursor:pointer;animation:shrp 1.6s ease-in-out infinite}
+@keyframes shrp{50%{transform:scale(1.03)}}
+.shr-no{border:0;border-radius:12px;padding:12px 26px;background:#fff;color:#334155;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
+#mt-phfab{position:fixed;inset-inline-start:14px;bottom:86px;z-index:9990;border:0;border-radius:999px;padding:10px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(234,88,12,.45);cursor:pointer}
+#mt-phv{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
+#mt-phv .mtv-h{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;color:#fff;font-weight:800}
+.mtv-x{margin-inline-start:auto;border:0;border-radius:12px;padding:11px 18px;background:#fff;color:#111;font:inherit;font-weight:900;font-size:16px;cursor:pointer;min-height:44px}
+#mt-phv .mtv-l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;align-items:center}
+#mt-phv .mtv-l img{max-width:100%;border-radius:10px;background:#222;cursor:zoom-in}
+.mtv-sv{border:0;border-radius:12px;padding:11px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;min-height:44px}
+.mtv-l .mtv-it{display:flex;flex-direction:column;gap:6px;align-items:stretch;width:100%;max-width:640px}
+.mtv-z{position:fixed;inset:0;z-index:100003;background:#000;display:flex;flex-direction:column}
+.mtv-z .mtv-h{display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px}
+.mtv-z .mtv-zb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom;display:flex;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+.mtv-z .mtv-zb img{max-width:100%;max-height:100%;object-fit:contain}
+.dark .mtt-ph,html.dark .mtt-ph{background:#1c1917;color:#fdba74}
+</style>
+<script>
+/* ===== 16.12 תחזוקת HOT – תקלות שהמנהל העלה ושייך לטכנאי (בניסיון) =====
+   במסך הבית, מתחת ל"תחזוקת HOT": רשימת התקלות הפתוחות שלך. לחיצה פותחת דיווח תחזוקה
+   שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
+   הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
+(() => {
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз' }); } catch (e) {}
+  const LS = 'mt_tasks_cache';
+  let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
+  let busy = false, pend = null;
+  const uidOf = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) { return ''; } };
+  async function load() {
+    if (busy || !(getSess() || {}).hotMt) return;
+    busy = true;
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) return;
+      const r = await fetch(SB_URL + '/rest/v1/hot_tasks?select=*&status=eq.open&assigned_to=eq.' + encodeURIComponent(uidOf(tok)) + '&order=created_at.asc',
+        { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
+      if (r.ok) { tasks = await r.json(); try { localStorage.setItem(LS, JSON.stringify(tasks)); } catch (e) {} paint(); }
+    } catch (e) {} finally { busy = false; }
+  }
+  // תקלה שכבר דווחה במכשיר (גם אם עוד לא נשלחה) – לא מוצגת שוב
+  const usedHere = () => new Set((savedWorks || []).map(w => w && w.data && w.data.mtTask).filter(Boolean));
+  function openTask(t) {
+    if (draft && pend !== t.id) { pend = t.id; paint(); setTimeout(() => { if (pend === t.id) { pend = null; paint(); } }, 4000); return; }
+    pend = null;
+    newRep();
+    Object.assign(S, { dept: 'hotmt', co: 'HOT', wk: 'תחזוקה', mtTask: t.id });
+    const put = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) S[k] = v; };
+    put('mtTk', t.ticket); put('project', t.mitcham); put('city', t.city); put('address', t.address); put('hn', t.house);
+    put('mtCab', t.cabinet); put('mtBz', t.bezeq_order);
+    if (['תקלות', 'הרחבות', 'צירי הזנה'].includes(t.category)) S.hm1 = t.category;
+    // 16.12 (ערב): Optical Issue → סוג תקלה ; SP → סוג סגירת התקלה
+    if (t.fault_type && (!t.category || t.category === 'תקלות')) { S.hm1 = 'תקלות'; if (t.fault_type === 'Optical Issue') S.hm2 = 'Optical Issue'; else if (t.fault_type === 'עוצמות אור') S.hm2 = 'עוצמות אור'; else if (t.fault_type === 'SP') S.mtClose = 'SP'; }   // 17.12: עוצמות אור במקום SP (SP ישן ממשיך לעבוד)
+    draw(); scrollTo(0, 0);
+  }
+  // 17.12 תמונות שהמנהל צירף לתקלה (task-photos) – קישורים זמניים, לצפייה בלבד
+  const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
+  const nPh = t => (t && Array.isArray(t.photos) ? t.photos.length : 0);
+  // 17.12 (תיקון): חלון התמונות נסגר בכפתור "סגור" גדול (מתחת לשורת הסטטוס של האייפון) וגם בכפתור "חזרה" של הטלפון
+  const layers = []; let orphans = 0;
+  function openLayer(el) { document.body.appendChild(el); layers.push(el); try { history.pushState({ mtph: 1 }, ''); } catch (e) {} }
+  function closeTop() {
+    const el = layers[layers.length - 1]; if (!el) return;
+    try { history.back(); } catch (e) {}
+    // אם "חזרה" לא הגיע – סוגרים בכל זאת, ומתעלמים מה"חזרה" הבאה שתגיע
+    setTimeout(() => { if (layers[layers.length - 1] === el) { layers.pop(); el.remove(); orphans++; } }, 450);
+  }
+  addEventListener('popstate', e => {
+    if (layers.length) { layers.pop().remove(); e.stopImmediatePropagation(); return; }
+    if (orphans > 0) { orphans--; e.stopImmediatePropagation(); }
+  }, true);
+  // שמירה לגלריה: באייפון נפתח חלון השיתוף → "שמור תמונה"; באנדרואיד – שיתוף/הורדה לגלריה
+  async function saveImg(url, name) {
+    try {
+      const b = await (await fetch(url)).blob();
+      const f = new File([b], name, { type: b.type || 'image/jpeg' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        try { await navigator.share({ files: [f] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 30000);
+      toast(tr('התמונה נשמרה'));
+    } catch (e) { toast(tr('השמירה נכשלה – נסה שוב')); }
+  }
+  const svBtn = (url, name) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mtv-sv'; b.textContent = '⬇️ ' + tr('שמור לגלריה'); b.onclick = ev => { ev.stopPropagation(); saveImg(url, name); }; return b; };
+  const xBtn = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mtv-x'; b.textContent = '✕ ' + tr('סגור'); b.onclick = ev => { ev.stopPropagation(); closeTop(); }; return b; };
+  async function showPhotos(t) {
+    if (!nPh(t) || document.getElementById('mt-phv')) return;
+    const ov = document.createElement('div'); ov.id = 'mt-phv'; ov.dir = 'rtl';
+    const hd = document.createElement('div'); hd.className = 'mtv-h';
+    const ttl = document.createElement('span'); ttl.textContent = '📷 ' + tr('תמונות התקלה') + (t.ticket ? ' · ' + t.ticket : '');
+    hd.append(ttl, xBtn());
+    const ls = document.createElement('div'); ls.className = 'mtv-l'; ls.textContent = '⏳';
+    ls.style.color = '#fff';
+    ov.append(hd, ls); openLayer(ov);
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0;
+      const r = await fetch(SB_URL + '/storage/v1/object/sign/task-photos', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 3600, paths: t.photos }) });
+      if (!r.ok) throw 0;
+      const js = await r.json(); ls.textContent = '';
+      js.forEach((x, k) => {
+        const u = x.signedURL || x.signedUrl; if (!u) return;
+        const fname = 'תקלה ' + String(t.ticket || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.jpg';
+        const im = document.createElement('img'); im.alt = ''; im.src = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u;
+        im.onclick = () => {
+          const z = document.createElement('div'); z.className = 'mtv-z'; z.dir = 'rtl';
+          const zh = document.createElement('div'); zh.className = 'mtv-h'; zh.style.gap = '10px'; zh.append(svBtn(im.src, fname), xBtn());
+          const zb = document.createElement('div'); zb.className = 'mtv-zb';
+          const zi = document.createElement('img'); zi.src = im.src; zi.alt = ''; zb.appendChild(zi);
+          z.append(zh, zb); openLayer(z);
+        };
+        const it = document.createElement('div'); it.className = 'mtv-it'; it.append(im, svBtn(im.src, fname));
+        ls.appendChild(it);
+      });
+    } catch (e) { ls.textContent = tr('אין קליטה – אי אפשר לטעון את התמונות'); }
+  }
+  function fab() {
+    try {
+      const old = document.getElementById('mt-phfab');
+      const t = typeof i === 'number' && i >= 0 && S && S.mtTask ? tasks.find(x => x.id === S.mtTask) : null;
+      if (!nPh(t) || document.getElementById('fa-login')) { if (old) old.remove(); return; }
+      const txt = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')';
+      if (old && old.dataset.id === t.id) return;
+      if (old) old.remove();
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'mt-phfab'; b.dataset.id = t.id; b.textContent = txt;
+      b.onclick = () => showPhotos(t); document.body.appendChild(b);
+    } catch (e) {}
+  }
+  function paint() {
+    fab();
+    try {
+      const old = document.getElementById('mt-tasks');
+      const pilot = !!(getSess() || {}).hotMt;
+      const home = pilot && typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const used = usedHere(), list = tasks.filter(t => !used.has(t.id));
+      const anchor = document.getElementById('hotmt-btn');
+      if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
+      const sig = list.map(t => t.id + ':' + nPh(t)).join(',') + '|' + pend;
+      if (old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
+      if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'mt-tasks'; box.dataset.sig = sig;
+      const h4 = document.createElement('h4'); h4.innerHTML = '📋 <span>' + (typeof I18N !== 'undefined' && I18N.t ? I18N.t('תקלות שהוקצו לך') : 'תקלות שהוקצו לך') + '</span> <i>' + list.length + '</i>';
+      box.appendChild(h4);
+      list.forEach(t => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mtt' + (pend === t.id ? ' pend' : '');
+        const tx = document.createElement('div'); tx.className = 'mtt-b';
+        const bb = document.createElement('b'); bb.textContent = "טיקט " + (t.ticket || '—') + (t.category ? ' · ' + t.category : '') + (t.fault_type ? ' · ' + t.fault_type : '');
+        const s1 = document.createElement('small'); s1.textContent = [t.mitcham, [t.address, t.house].filter(Boolean).join(' '), t.city].filter(Boolean).join(' · ');
+        const s2 = document.createElement('small'); s2.textContent = [t.cabinet ? 'ארונית ' + t.cabinet : '', t.notes || ''].filter(Boolean).join(' · ');
+        tx.append(bb, s1); if (s2.textContent) tx.append(s2);
+        const go = document.createElement('span'); go.className = 'mtt-go'; go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←';
+        b.append(tx, go); b.onclick = () => openTask(t);
+        box.appendChild(b);
+        if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
+      });
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    } catch (e) {}
+  }
+  // הדיווח נשלח עם מזהה התקלה – השרת סוגר אותה (גם בשליחה מאוחרת של עבודה שנשמרה בלי קליטה)
+  const inner = sbFetch;
+  sbFetch = function (url, opts) {
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (/\/rest\/v1\/reports(\?|$)/.test(url) && (m === 'POST' || m === 'PATCH') && opts && opts.body) {
+        const b = JSON.parse(opts.body);
+        if (b && b.details && b.report_id) {
+          const w = (savedWorks || []).find(x => x && x.id === b.report_id);
+          const tid = (editingId === b.report_id && S.mtTask) || (w && w.data && w.data.mtTask);
+          if (tid) {
+            let d = typeof b.details === 'string' ? JSON.parse(b.details) : b.details;
+            b.details = Object.assign({}, d, { mtTask: tid });
+            opts = Object.assign({}, opts, { body: JSON.stringify(b) });
+            setTimeout(load, 4000);
+          }
+        }
+      }
+    } catch (e) {}
+    return inner(url, opts);
+  };
+  const st = () => { const app = document.getElementById('app'); if (!app) return setTimeout(st, 500); new MutationObserver(paint).observe(app, { childList: true, subtree: true }); paint(); load(); };
+  st();
+  setInterval(paint, 1500);
+  setInterval(load, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 })();
 </script>
 </body>
