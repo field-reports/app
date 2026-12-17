@@ -4282,6 +4282,8 @@ if (/index-new\.html/.test(location.pathname)) window.addEventListener('load', (
 
   async function flush() {
     if (disabled || flushing || navigator.onLine === false) return;
+    // 17.12: שגיאה שנרשמה לפני שפרטי המשתמש נטענו – משלימים שם ומייל לפני השליחה
+    try { const s0 = sess(), a0 = q(); let ch = false; a0.forEach(x => { if (!x.contractor_name && s0.contractor) { x.contractor_name = s0.contractor; ch = true; } if (!x.user_email && s0.email) { x.user_email = s0.email; ch = true; } }); if (ch) save(a0); } catch (e) {}
     const s = sess(); if (!s.access_token) return;   // רק משתמש מחובר שולח
     const a = q(); if (!a.length) return;
     flushing = true;
