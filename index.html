@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-9';
+const APP_VER = '2026.12.17-10';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -5017,7 +5017,9 @@ window.HOME_ROW2 = true;
       }
       if (leaf()) {
         const has = c => U.some(g => gOn(g) && (S['u:' + g.k] || []).some(v => v.startsWith(c + ' ·')));
-        const PH = (title, key, list) => out.push({ title, fields: list.map((l, j) => f('ph:hm:' + key + ':' + (j + 1), 'photo', l)) });
+        // 17.12 (ערב): צב״ד ו-OTDR בתיקון בארונית – לא חובה (תקע טכנאים בשטח). אותו מפתח – תמונות שכבר צולמו נשמרות
+        const HM_OPT = new Set(['תיקון בארונית – תמונה עם צב״ד', 'תמונה של OTDR']);
+        const PH = (title, key, list) => out.push({ title, fields: list.map((l, j) => HM_OPT.has(l) ? f('ph:hm:' + key + ':' + (j + 1), 'photo', l + ' (לא חובה)', { opt: 1 }) : f('ph:hm:' + key + ':' + (j + 1), 'photo', l)) });
         if (S.hm1 === 'תקלות') PH('תמונות – תיקון בארונית', 'fix', ['תמונה של נזק בארונית', 'תיקון בארונית – תמונה מקרוב', 'תיקון בארונית – תמונה מרחוק', 'תיקון בארונית – תמונה עם צב״ד', 'תיקון בארונית – תמונה עם דמוקס', 'תמונה של OTDR']);
         if (S.hm2 === 'הרחבת ארון ראשי') PH('תמונות – הרחבת ארון', 'ext', ['תמונה של ארון עם מפצל נוסף', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
         if (has('FOC-11')) PH('תמונות – ארונית (FOC-11)', 'f11', ['ארונית כולל כבלים', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
