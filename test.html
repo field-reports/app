@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-4';
+const APP_VER = '2026.12.17-5';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -5152,7 +5152,7 @@ window.HOME_ROW2 = true;
     put('mtCab', t.cabinet); put('mtBz', t.bezeq_order);
     if (['תקלות', 'הרחבות', 'צירי הזנה'].includes(t.category)) S.hm1 = t.category;
     // 16.12 (ערב): Optical Issue → סוג תקלה ; SP → סוג סגירת התקלה
-    if (t.fault_type && (!t.category || t.category === 'תקלות')) { S.hm1 = 'תקלות'; if (t.fault_type === 'Optical Issue') S.hm2 = 'Optical Issue'; else if (t.fault_type === 'SP') S.mtClose = 'SP'; }
+    if (t.fault_type && (!t.category || t.category === 'תקלות')) { S.hm1 = 'תקלות'; if (t.fault_type === 'Optical Issue') S.hm2 = 'Optical Issue'; else if (t.fault_type === 'עוצמות אור') S.hm2 = 'עוצמות אור'; else if (t.fault_type === 'SP') S.mtClose = 'SP'; }   // 17.12: עוצמות אור במקום SP (SP ישן ממשיך לעבוד)
     draw(); scrollTo(0, 0);
   }
   // 17.12 תמונות שהמנהל צירף לתקלה (task-photos) – קישורים זמניים, לצפייה בלבד
