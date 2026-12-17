@@ -1236,7 +1236,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-1';
+const APP_VER = '2026.12.17-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -3080,7 +3080,7 @@ function summary() {
     catch (e) { if (e && e.name === 'AbortError') return; window.open('https://wa.me/?text=' + encodeURIComponent(txt()), '_blank'); }
   };
 
-  const PS = pdfSet(out, ph, 'report-' + (S.date || ''), () => LAST_GPS, S._phm);
+  const PS = pdfSet(out, ph, 'report-' + (S.date || ''), () => LAST_GPS, S._phm, () => editingId || (saved && saved.id));
 
   return [
     h('div', { cls: 'step-header' }, h('h2', {}, 'סיכום הדיווח'), h('div', { cls: 'step-sub' }, 'לחיצה על שורה מחזירה אותך לעריכה שלה')),
@@ -3255,7 +3255,7 @@ function backupRow() {
 function savedWorkDetail(w) {
   const { out, ph } = w.data ? lines(w.data) : { out: w.lines || [], ph: [] };
   const txt = () => 'דוח ביצוע עבודה ' + w.id + '\n' + out.filter(l => !PHCNT(l)).map(([a, b]) => a + ': ' + b).join('\n');
-  const PS = pdfSet(out, ph, 'report-' + ((w.meta && w.meta.date) || w.id), () => w.gps, w.data && w.data._phm);
+  const PS = pdfSet(out, ph, 'report-' + ((w.meta && w.meta.date) || w.id), () => w.gps, w.data && w.data._phm, () => w.id);
 
   const editWork = () => {
     if (!w.data) { toast('לא ניתן לערוך רשומה ישנה ללא נתוני מקור'); return; }
@@ -3919,7 +3919,32 @@ function waName(out, fallback) {
   return n || fallback;
 }
 const PDF_SHARED = new Set();   // קובצי PDF ששותפו (כדי לפתוח את "הורדת PDF למכשיר" גם אחרי שהמסך נבנה מחדש)
-function pdfSet(out, ph, base, gpsFn, phm) {
+/* 17.12 סימון "שותף" – אחרי שיתוף שהושלם נרשם בשרת (report_shares) מתי שותף כל קובץ, כדי שאתר הניהול
+   יסמן דיווחים שלא שותפו. נשמר קודם בתור במכשיר ונשלח כשיש קליטה. אם משהו נכשל – השיתוף עצמו לא נפגע. */
+const SHQ = 'share_q';
+function markShared(rid, parts, via) {
+  try {
+    if (!rid || !parts || !parts.length) return;
+    const q = jget(SHQ, []);
+    parts.forEach(p => { if (!q.some(x => x.report_id === rid && x.part === p)) q.push({ report_id: String(rid), part: p, via: via || 'share', at: new Date().toISOString() }); });
+    jset(SHQ, q.slice(-300)); flushShared();
+  } catch (e) {}
+}
+let _shBusy = false;
+async function flushShared() {
+  if (_shBusy || navigator.onLine === false) return;
+  const q = jget(SHQ, []); if (!q.length) return;
+  _shBusy = true;
+  try {
+    const tok = await authToken(); if (!tok || tok === SB_KEY) return;
+    const r = await fetch(SB_URL + '/rest/v1/report_shares?on_conflict=report_id,part', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify(q.map(x => ({ report_id: x.report_id, part: x.part, via: x.via, shared_at: x.at }))) });
+    if (r.ok) { const left = jget(SHQ, []).filter(x => !q.some(y => y.report_id === x.report_id && y.part === x.part)); jset(SHQ, left); }
+  } catch (e) {} finally { _shBusy = false; }
+}
+setTimeout(flushShared, 5000); setInterval(flushShared, 120000);
+addEventListener('online', () => setTimeout(flushShared, 2000));
+function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
   base = waName(out, base);
   const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title, { phm: phm || {}, gps: gpsFn }) }));
   docs.forEach(d => d.p.catch(() => {}));
@@ -3928,7 +3953,7 @@ function pdfSet(out, ph, base, gpsFn, phm) {
   const msg = () => waSummary(out, gpsFn && gpsFn());
   const copyMsg = async quiet => {
     const t = msg();
-    try { await navigator.clipboard.writeText(t); if (!quiet) toast('ההודעה הועתקה – הדביקו בצ׳אט'); return true; }
+    try { await navigator.clipboard.writeText(t); if (!quiet) { toast('ההודעה הועתקה – הדביקו בצ׳אט'); try { markShared(ridFn && ridFn(), docs.map(d => d.name || 'דוח'), 'copy'); } catch (e) {} } return true; }
     catch (e) { if (!quiet) toast('לא הצלחתי להעתיק'); return false; }
   };
   const share = async (ttl, idxs) => {
@@ -3964,6 +3989,7 @@ function pdfSet(out, ph, base, gpsFn, phm) {
   const dlBtns = [];
   const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } })();
   const unlockDl = ds => {
+    try { markShared(ridFn && ridFn(), (ds || docs).map(d => d.name || 'דוח'), 'share'); } catch (e) {}
     (ds || docs).forEach(d => { PDF_SHARED.add(docKey(d)); try { sessionStorage.setItem(docKey(d), '1'); } catch (e) {} });
     if (!docs.every(docDone)) { if (docs.length > 1) toast('כדי להוריד – יש לשתף גם את ה-PDF השני'); return; }
     PDF_SHARED.add(shKey); try { sessionStorage.setItem(shKey, '1'); } catch (e) {} shared = true; [...dlBtns, ...[...document.querySelectorAll('button.locked')].filter(b => b.dataset.shkey === shKey)].forEach(b => { b.disabled = false; b.classList.remove('locked'); const n = b.querySelector('.lockhint'); if (n) n.remove(); }); };
