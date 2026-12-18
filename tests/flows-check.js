@@ -5,7 +5,7 @@ const FILE = process.argv[2] || 'index.html';
 const src = fs.readFileSync(path.join(__dirname, '..', FILE), 'utf8');
 const cut = (from, toFn) => { const a = src.indexOf(from); if (a < 0) throw new Error('missing ' + from); return src.slice(a, toFn(a)); };
 const lineEnd = a => src.indexOf('\n', a), fnEnd = a => src.indexOf('\n}\n', a) + 3;
-const C = { S: {}, getSess: () => null }; vm.createContext(C);
+const C = { S: {}, getSess: () => null }; C.window = C; vm.createContext(C);
 vm.runInContext([
   cut('const vis = ', lineEnd),
   cut('const f = (k, t, l, x = {})', () => src.indexOf('\n', src.indexOf('const steps = () =>'))),
