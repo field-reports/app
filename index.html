@@ -5316,5 +5316,143 @@ window.HOME_ROW2 = true;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 })();
 </script>
+<style>
+/* ===== 19.12 שיבוצי עבודה (בניסיון) ===== */
+#jb-box{margin:0 0 14px;border-radius:20px;padding:14px;color:#fff;position:relative;overflow:hidden;
+  background:radial-gradient(130% 150% at 100% 0%,#fb7185 0%,#ef4444 40%,#b91c1c 100%);box-shadow:0 12px 30px rgba(239,68,68,.32)}
+#jb-box::after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.1);left:-50px;bottom:-80px;pointer-events:none}
+#jb-box h4{margin:0 0 10px;font-size:17px;font-weight:900;display:flex;align-items:center;gap:8px}
+#jb-box h4 i{font-style:normal;background:#fff;color:#dc2626;border-radius:999px;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;padding:0 7px}
+.jbc{position:relative;z-index:1;background:#fff;color:#111827;border-radius:16px;padding:12px;margin-top:10px;box-shadow:0 6px 16px rgba(0,0,0,.12)}
+.jbc.new{animation:jbIn .5s ease-out,jbGlow 1.8s ease-in-out infinite}
+@keyframes jbIn{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+@keyframes jbGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.9)}50%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}
+.jbc-t{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.jbc-t span{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#f1f5f9;color:#334155}
+.jbc-t .co{background:#fee2e2;color:#b91c1c}
+.jbc-t .ok{background:#dcfce7;color:#15803d}
+.jbc b{display:block;font-size:16px;line-height:1.3}
+.jbc small{display:block;color:#475569;font-size:13px;margin-top:3px;word-break:break-word}
+.jbc-a{display:flex;gap:8px;margin-top:10px}
+.jbc-a button,.jbc-a a{flex:1 1 0;min-width:0;white-space:nowrap;min-height:46px;border-radius:12px;border:0;font:inherit;font-weight:900;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;padding:0 12px}
+.jbc-acc{background:linear-gradient(135deg,#ef4444,#f97316);color:#fff}
+.jbc-go{background:#111827;color:#fff}
+.jbc-go.pend{background:#b45309}
+.jbc-nav{background:#e0f2fe;color:#0369a1;flex:0 0 46px!important;padding:0!important}
+.jbc-tel{background:#dcfce7;color:#15803d;flex:0 0 46px!important;padding:0!important}
+.dark .jbc,html.dark .jbc{background:#1f2937;color:#f9fafb}
+.dark .jbc small,html.dark .jbc small{color:#cbd5e1}
+.dark .jbc-t span,html.dark .jbc-t span{background:#374151;color:#e5e7eb}
+</style>
+<script>
+/* ===== 19.12 שיבוצי עבודה – שלב 1: שיבוץ מיידי (בניסיון: test.html בלבד) =====
+   מנהל משבץ עבודה באתר הניהול → כאן, במסך הבית, מופיע כרטיס אדום "עבודות ששובצו לך".
+   "✋ קיבלתי" – מאשר למנהל שראית. "▶ התחל דיווח" – נפתח דיווח עם החברה, סוג העבודה, הפרויקט, העיר והכתובת ממולאים.
+   הדיווח נשלח עם details.jobId, והשרת סוגר את השיבוץ לבד (supabase_jobs.sql). */
+(() => {
+  if (typeof IS_TEST === 'undefined' || !IS_TEST) return;
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'עבודות ששובצו לך': 'Назначенные вам работы', 'קיבלתי': 'Принято', 'התחל דיווח': 'Начать отчёт', 'התקבל': 'Принято', 'ניווט': 'Навигация', 'חדש': 'Новое' }); } catch (e) {}
+  const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
+  const LS = 'jobs_cache';
+  let jobs = []; try { jobs = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
+  let busy = false, pend = null;
+  const accBusy = new Set();
+  const uidOf = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) { return ''; } };
+  async function load() {
+    if (busy) return; busy = true;
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) return;
+      const r = await fetch(SB_URL + '/rest/v1/jobs?select=*&status=in.(sent,accepted)&assigned_to=eq.' + encodeURIComponent(uidOf(tok)) + '&order=created_at.asc',
+        { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
+      if (r.ok) { jobs = await r.json(); try { localStorage.setItem(LS, JSON.stringify(jobs)); } catch (e) {} paint(true); }
+    } catch (e) {} finally { busy = false; }
+  }
+  const usedHere = () => new Set((savedWorks || []).map(w => w && w.data && w.data.jobId).filter(Boolean));
+  async function accept(j) {
+    if (accBusy.has(j.id)) return; accBusy.add(j.id);
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0;
+      const r = await fetch(SB_URL + '/rest/v1/rpc/job_accept', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: j.id }) });
+      if (!r.ok) throw 0;
+      j.status = 'accepted'; j.accepted_at = new Date().toISOString();
+      try { localStorage.setItem(LS, JSON.stringify(jobs)); } catch (e) {}
+      try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+      toast('✅ ' + tr('התקבל'));
+    } catch (e) { toast('אין קליטה – נסה שוב'); }
+    accBusy.delete(j.id); paint(true);
+  }
+  function start(j) {
+    if (draft && pend !== j.id) { pend = j.id; paint(true); setTimeout(() => { if (pend === j.id) { pend = null; paint(true); } }, 4000); return; }
+    pend = null;
+    if (j.status === 'sent') accept(j);   // התחלת דיווח = גם "קיבלתי"
+    newRep();
+    const put = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) S[k] = v; };
+    S.jobId = j.id;
+    put('co', j.company); put('wk', j.work_type); put('project', j.project); put('city', j.city); put('address', j.address); put('hn', j.house);
+    draw(); scrollTo(0, 0);
+  }
+  const telOf = c => { const m = String(c || '').match(/0\d[\d\s-]{7,11}\d/); return m ? m[0].replace(/[\s-]/g, '') : ''; };
+  function paint(force) {
+    try {
+      const old = document.getElementById('jb-box');
+      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const used = usedHere(), list = jobs.filter(j => !used.has(j.id));
+      const anchor = document.querySelector('#app .hero');
+      if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
+      const sig = list.map(j => j.id + ':' + j.status).join(',') + '|' + pend + '|' + [...accBusy].join(',');
+      if (!force && old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
+      if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'jb-box'; box.dataset.sig = sig; box.dir = 'rtl';
+      const h4 = document.createElement('h4'); h4.innerHTML = '🚨 <span></span> <i></i>';
+      h4.querySelector('span').textContent = tr('עבודות ששובצו לך'); h4.querySelector('i').textContent = list.length;
+      box.appendChild(h4);
+      list.forEach(j => {
+        const c = document.createElement('div'); c.className = 'jbc' + (j.status === 'sent' ? ' new' : '');
+        const tg = document.createElement('div'); tg.className = 'jbc-t';
+        const tag = (t, cl) => { if (!t) return; const s = document.createElement('span'); if (cl) s.className = cl; s.textContent = t; tg.appendChild(s); };
+        tag(j.company, 'co'); tag(j.work_type); tag(j.project); tag(j.status === 'sent' ? '🆕 ' + tr('חדש') : '✓ ' + tr('התקבל'), j.status === 'sent' ? '' : 'ok');
+        const ad = [[j.address, j.house].filter(Boolean).join(' '), j.city].filter(Boolean).join(', ');
+        const b = document.createElement('b'); b.textContent = ad || '—';
+        c.append(tg, b);
+        [[j.location, '📍 '], [j.contact, '📞 '], [j.notes, '📝 ']].forEach(([v, ic]) => { if (v) { const s = document.createElement('small'); s.textContent = ic + v; c.appendChild(s); } });
+        const ac = document.createElement('div'); ac.className = 'jbc-a';
+        if (j.status === 'sent') { const a = document.createElement('button'); a.type = 'button'; a.className = 'jbc-acc'; a.textContent = accBusy.has(j.id) ? '⏳' : '✋ ' + tr('קיבלתי'); a.onclick = () => accept(j); ac.appendChild(a); }
+        const g = document.createElement('button'); g.type = 'button'; g.className = 'jbc-go' + (pend === j.id ? ' pend' : '');
+        g.textContent = pend === j.id ? tr('הטיוטה תוחלף · לחץ שוב') : '▶ ' + tr('התחל דיווח'); g.onclick = () => start(j); ac.appendChild(g);
+        if (ad) { const n = document.createElement('a'); n.className = 'jbc-nav'; n.href = 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(ad); n.target = '_blank'; n.rel = 'noopener'; n.textContent = '🧭'; n.title = tr('ניווט'); ac.appendChild(n); }
+        const tel = telOf(j.contact); if (tel) { const t = document.createElement('a'); t.className = 'jbc-tel'; t.href = 'tel:' + tel; t.textContent = '📞'; ac.appendChild(t); }
+        c.appendChild(ac); box.appendChild(c);
+      });
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    } catch (e) {}
+  }
+  // הדיווח נשלח עם מזהה השיבוץ – השרת סוגר אותו (גם בשליחה מאוחרת של עבודה שנשמרה בלי קליטה)
+  const inner = sbFetch;
+  sbFetch = function (url, opts) {
+    try {
+      const m = ((opts && opts.method) || 'GET').toUpperCase();
+      if (/\/rest\/v1\/reports(\?|$)/.test(url) && (m === 'POST' || m === 'PATCH') && opts && opts.body) {
+        const b = JSON.parse(opts.body);
+        if (b && b.details && b.report_id) {
+          const w = (savedWorks || []).find(x => x && x.id === b.report_id);
+          const jid = (editingId === b.report_id && S.jobId) || (w && w.data && w.data.jobId);
+          if (jid) {
+            const d = typeof b.details === 'string' ? JSON.parse(b.details) : b.details;
+            b.details = Object.assign({}, d, { jobId: jid });
+            opts = Object.assign({}, opts, { body: JSON.stringify(b) });
+            setTimeout(load, 4000);
+          }
+        }
+      }
+    } catch (e) {}
+    return inner(url, opts);
+  };
+  const st = () => { const app = document.getElementById('app'); if (!app) return setTimeout(st, 500); new MutationObserver(() => paint()).observe(app, { childList: true, subtree: true }); paint(); load(); };
+  st();
+  setInterval(() => paint(), 1500);
+  setInterval(load, 45000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+})();
+</script>
 </body>
 </html>
