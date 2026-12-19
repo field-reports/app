@@ -5419,6 +5419,13 @@ window.HOME_ROW2 = true;
     const put = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) S[k] = v; };
     S.jobId = j.id;
     put('co', j.company); put('wk', j.work_type); put('project', j.project); put('city', j.city); put('address', j.address); put('hn', j.house);
+    put('tk', j.ticket);   // מספר טיקט (תקלות / הרחבות)
+    if (j.fault_type && S.wk === 'תחזוקה') {   // עוצמות אור / Optical issue → תחזוקה › תקלות › סוג תקלה
+      S.sub = 'תקלות';
+      let fts = []; try { fts = R().faultTypes; } catch (e) {}
+      const ft = /optical/i.test(j.fault_type) ? 'Optical issue' : /עוצמ/.test(j.fault_type) ? 'תקלת עוצמות' : '';
+      if (ft && fts.includes(ft)) S.ft = ft;
+    }
     draw(); scrollTo(0, 0);
   }
   // 19.12 תמונות שהמנהל צירף לשיבוץ – קישורים זמניים, לצפייה ושמירה לגלריה
@@ -5476,7 +5483,7 @@ window.HOME_ROW2 = true;
         const c = document.createElement('div'); c.className = 'jbc' + (j.status === 'sent' ? ' new' : '');
         const tg = document.createElement('div'); tg.className = 'jbc-t';
         const tag = (t, cl) => { if (!t) return; const s = document.createElement('span'); if (cl) s.className = cl; s.textContent = t; tg.appendChild(s); };
-        tag(j.company, 'co'); tag(j.work_type);   // 19.12 הכי פשוט: רק חברה וסוג עבודה
+        tag(j.company, 'co'); tag(j.work_type); tag(j.fault_type); tag(j.ticket ? 'טיקט ' + j.ticket : '');   // 19.12 הכי פשוט: חברה, סוג עבודה, סוג תקלה וטיקט
         const ad = [[j.address, j.house].filter(Boolean).join(' '), j.city].filter(Boolean).join(', ');
         const b = document.createElement('b'); b.textContent = ad || '—';
         c.append(tg, b);
