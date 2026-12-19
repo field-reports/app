@@ -5147,6 +5147,8 @@ window.HOME_ROW2 = true;
 .mtv-z .mtv-h{display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px}
 .mtv-z .mtv-zb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom;display:flex;align-items:center;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
 .mtv-z .mtv-zb img{max-width:100%;max-height:100%;object-fit:contain}
+.mtt.mtt-acc{border-color:#ef4444!important;box-shadow:0 0 0 3px rgba(239,68,68,.18)}
+.mtt.mtt-acc .mtt-go{background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;border-radius:10px;padding:8px 12px;font-weight:900}
 .dark .mtt-ph,html.dark .mtt-ph{background:#1c1917;color:#fdba74}
 </style>
 <script>
@@ -5155,7 +5157,7 @@ window.HOME_ROW2 = true;
    שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
    הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
 (() => {
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
   const LS = 'mt_tasks_cache';
   let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
   let busy = false, pend = null;
@@ -5267,7 +5269,7 @@ window.HOME_ROW2 = true;
       const used = usedHere(), list = tasks.filter(t => !used.has(t.id));
       const anchor = document.getElementById('hotmt-btn');
       if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
-      const sig = list.map(t => t.id + ':' + nPh(t)).join(',') + '|' + pend;
+      const sig = list.map(t => t.id + ':' + nPh(t) + ':' + (needAcc(t) ? (accBusy.has(t.id) ? 'b' : 'n') : 'a')).join(',') + '|' + pend;
       if (old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
       if (old) old.remove();
       const box = document.createElement('div'); box.id = 'mt-tasks'; box.dataset.sig = sig;
@@ -5280,13 +5282,31 @@ window.HOME_ROW2 = true;
         const s1 = document.createElement('small'); s1.textContent = [t.mitcham, [t.address, t.house].filter(Boolean).join(' '), t.city].filter(Boolean).join(' · ');
         const s2 = document.createElement('small'); s2.textContent = [t.cabinet ? 'ארונית ' + t.cabinet : '', t.notes || ''].filter(Boolean).join(' · ');
         tx.append(bb, s1); if (s2.textContent) tx.append(s2);
-        const go = document.createElement('span'); go.className = 'mtt-go'; go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←';
-        b.append(tx, go); b.onclick = () => openTask(t);
+        const go = document.createElement('span'); go.className = 'mtt-go';
+        if (needAcc(t)) {   // 19.12 (ניסיון): קודם "קיבלתי" – המנהל רואה באתר שהתקלה התקבלה; אחרי זה "פתח"
+          b.classList.add('mtt-acc'); go.textContent = accBusy.has(t.id) ? '⏳' : '✋ ' + tr('קיבלתי'); b.append(tx, go); b.onclick = () => accept(t);
+        } else { go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←'; b.append(tx, go); b.onclick = () => openTask(t); }
         box.appendChild(b);
         if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
       });
       anchor.parentNode.insertBefore(box, anchor.nextSibling);
     } catch (e) {}
+  }
+  // 19.12 (ניסיון): "קיבלתי" לתקלה – נשמר בשרת (hot_task_accept), והמנהל רואה באתר מי קיבל ומתי
+  const accBusy = new Set();
+  const needAcc = t => typeof IS_TEST !== 'undefined' && IS_TEST && !t.accepted_at;
+  async function accept(t) {
+    if (accBusy.has(t.id)) return; accBusy.add(t.id); paint();
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0;
+      const r = await fetch(SB_URL + '/rest/v1/rpc/hot_task_accept', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: t.id }) });
+      if (!r.ok) throw 0;
+      t.accepted_at = new Date().toISOString();
+      try { localStorage.setItem(LS, JSON.stringify(tasks)); } catch (e) {}
+      try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+      toast('✅ ' + tr('התקבל'));
+    } catch (e) { toast('אין קליטה – נסה שוב'); }
+    accBusy.delete(t.id); paint();
   }
   // הדיווח נשלח עם מזהה התקלה – השרת סוגר אותה (גם בשליחה מאוחרת של עבודה שנשמרה בלי קליטה)
   const inner = sbFetch;
@@ -5456,21 +5476,21 @@ window.HOME_ROW2 = true;
         const c = document.createElement('div'); c.className = 'jbc' + (j.status === 'sent' ? ' new' : '');
         const tg = document.createElement('div'); tg.className = 'jbc-t';
         const tag = (t, cl) => { if (!t) return; const s = document.createElement('span'); if (cl) s.className = cl; s.textContent = t; tg.appendChild(s); };
-        tag(j.company, 'co'); tag(j.work_type); tag(j.project); tag(j.status === 'sent' ? '🆕 ' + tr('חדש') : '✓ ' + tr('התקבל'), j.status === 'sent' ? '' : 'ok');
+        tag(j.company, 'co'); tag(j.work_type);   // 19.12 הכי פשוט: רק חברה וסוג עבודה
         const ad = [[j.address, j.house].filter(Boolean).join(' '), j.city].filter(Boolean).join(', ');
         const b = document.createElement('b'); b.textContent = ad || '—';
         c.append(tg, b);
-        [[j.location, '📍 '], [j.lat != null ? 'נקודה מדויקת לניווט' : '', '🎯 '], [j.contact, '📞 '], [j.notes, '📝 ']].forEach(([v, ic]) => { if (v) { const s = document.createElement('small'); s.textContent = ic + v; c.appendChild(s); } });
+        [[j.location, '📍 '], [j.contact, '📞 '], [j.notes, '📝 ']].forEach(([v, ic]) => { if (v) { const s = document.createElement('small'); s.textContent = ic + v; c.appendChild(s); } });
         const ac = document.createElement('div'); ac.className = 'jbc-a';
+        // 19.12 הכי פשוט: כפתור אחד בכל שלב – קודם "קיבלתי", ואחרי זה "התחל דיווח"
         if (j.status === 'sent') { const a = document.createElement('button'); a.type = 'button'; a.className = 'jbc-acc'; a.textContent = accBusy.has(j.id) ? '⏳' : '✋ ' + tr('קיבלתי'); a.onclick = () => accept(j); ac.appendChild(a); }
-        const g = document.createElement('button'); g.type = 'button'; g.className = 'jbc-go' + (pend === j.id ? ' pend' : '');
-        g.textContent = pend === j.id ? tr('הטיוטה תוחלף · לחץ שוב') : '▶ ' + tr('התחל דיווח'); g.onclick = () => start(j); ac.appendChild(g);
+        else { const g = document.createElement('button'); g.type = 'button'; g.className = 'jbc-go' + (pend === j.id ? ' pend' : '');
+          g.textContent = pend === j.id ? tr('הטיוטה תוחלף · לחץ שוב') : '▶ ' + tr('התחל דיווח'); g.onclick = () => start(j); ac.appendChild(g); }
         const tl = document.createElement('div'); tl.className = 'jbc-a jbc-tools';
         const tbtn = (cl, txt, href, fn) => { const e = document.createElement(href ? 'a' : 'button'); e.className = cl; e.textContent = txt; if (href) { e.href = href; if (!/^tel:/.test(href)) { e.target = '_blank'; e.rel = 'noopener'; } } else { e.type = 'button'; e.onclick = fn; } tl.appendChild(e); };
         if (nPh(j)) tbtn('jbc-ph', '📷 ' + nPh(j) + ' ' + tr('תמונות'), '', () => showPhotos(j));
         const geo = j.lat != null && j.lng != null;
         if (ad || geo) tbtn('jbc-nav', '🧭 Waze', geo ? 'https://waze.com/ul?navigate=yes&ll=' + j.lat + ',' + j.lng : 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(ad));
-        if (geo) tbtn('jbc-gm', '🗺️ ' + tr('מפה'), 'https://www.google.com/maps/search/?api=1&query=' + j.lat + ',' + j.lng);
         const tel = telOf(j.contact); if (tel) tbtn('jbc-tel', '📞 ' + tr('חייג'), 'tel:' + tel);
         c.appendChild(ac); if (tl.children.length) c.appendChild(tl); box.appendChild(c);
       });
