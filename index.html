@@ -5476,7 +5476,7 @@ window.HOME_ROW2 = true;
     try {
       const old = document.getElementById('jb-box');
       const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
-      const used = usedHere(), list = jobs.filter(j => !used.has(j.id));
+      const used = usedHere(), list = jobs.filter(j => !used.has(j.id) && j.urgent !== false);   // 20.12: משימות מסידור עבודה מראש מוצגות בכרטיס נפרד
       const anchor = document.querySelector('#app .hero');
       if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
       const sig = list.map(j => j.id + ':' + j.status + ':' + nPh(j) + ':' + (j.lat || '')).join(',') + '|' + pend + '|' + [...accBusy].join(',');
