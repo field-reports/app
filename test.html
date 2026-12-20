@@ -5603,7 +5603,10 @@ window.HOME_ROW2 = true;
       const r = await fetch(SB_URL + '/rest/v1/jobs?select=*&urgent=eq.false&status=in.(sent,accepted,done)&assigned_to=eq.' + encodeURIComponent(uidOf(tok)) + '&planned_date=gte.' + iso(from) + '&order=planned_date.asc,sort_order.asc',
         { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
       if (r.ok) { items = await r.json(); try { localStorage.setItem(LS, JSON.stringify(items)); } catch (e) {} paint(true); }
-    } catch (e) {} finally { busy = false; }
+      // 20.12 בדיקה זמנית (רק בניסיון): הודעה קטנה פעם אחת בפתיחה – כמה משימות סידור נטענו
+      if (!window._plDbg) { window._plDbg = 1; let t = ''; if (!r.ok) { try { t = (await r.text()).slice(0, 80); } catch (e) {} }
+        setTimeout(() => toast(r.ok ? '📅 בדיקת סידור: נטענו ' + items.length + ' משימות' : '📅 בדיקת סידור: שגיאה ' + r.status + ' ' + t), 1500); }
+    } catch (e) { if (!window._plDbg) { window._plDbg = 1; setTimeout(() => toast('📅 בדיקת סידור: אין קליטה'), 1500); } } finally { busy = false; }
   }
   const rpc = async (fn, id) => { const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0; const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: id }) }); if (!r.ok) throw 0; return r.json(); };
   // דיווח שכבר נשלח/נשמר במכשיר על משימה – נחשב בוצע גם לפני שהשרת עדכן
