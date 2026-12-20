@@ -5294,7 +5294,7 @@ window.HOME_ROW2 = true;
   }
   // 19.12 (ניסיון): "קיבלתי" לתקלה – נשמר בשרת (hot_task_accept), והמנהל רואה באתר מי קיבל ומתי
   const accBusy = new Set();
-  const needAcc = t => typeof IS_TEST !== 'undefined' && IS_TEST && !t.accepted_at;
+  const needAcc = t => !t.accepted_at;   // 20.12: עלה לאוויר
   async function accept(t) {
     if (accBusy.has(t.id)) return; accBusy.add(t.id); paint();
     try {
@@ -5380,7 +5380,7 @@ window.HOME_ROW2 = true;
    "✋ קיבלתי" – מאשר למנהל שראית. "▶ התחל דיווח" – נפתח דיווח עם החברה, סוג העבודה, הפרויקט, העיר והכתובת ממולאים.
    הדיווח נשלח עם details.jobId, והשרת סוגר את השיבוץ לבד (supabase_jobs.sql). */
 (() => {
-  if (typeof IS_TEST === 'undefined' || !IS_TEST) return;
+  /* 20.12: עלה לאוויר – פעיל גם באפליקציה הרגילה */
   try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'עבודות ששובצו לך': 'Назначенные вам работы', 'קיבלתי': 'Принято', 'התחל דיווח': 'Начать отчёт', 'התקבל': 'Принято', 'ניווט': 'Навигация', 'חדש': 'Новое', 'מפה': 'Карта', 'חייג': 'Позвонить', 'תמונות': 'Фото', 'סגור': 'Закрыть', 'שמור לגלריה': 'Сохранить в галерею', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются' }); } catch (e) {}
   const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
   const LS = 'jobs_cache';
