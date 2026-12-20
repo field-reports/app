@@ -5576,6 +5576,7 @@ window.HOME_ROW2 = true;
 .plc .pl-tx small{display:block;color:#475569;font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plc .pl-a{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
 .plc .pl-a a,.plc .pl-a button{min-height:32px;padding:0 10px;border-radius:9px;border:0;font:inherit;font-weight:800;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.pl-fold{display:block;width:100%;min-height:34px;margin-top:6px;border:0;border-radius:11px;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
 .plc .pl-nav{background:#e0f2fe;color:#0369a1}.plc .pl-tel{background:#dcfce7;color:#15803d}.plc .pl-go{background:#111827;color:#fff}.plc .pl-go.pend{background:#b45309}
 .dark .plc,html.dark .plc{background:#1f2937;color:#f9fafb}.dark .plc .pl-tx small,html.dark .plc .pl-tx small{color:#cbd5e1}.dark .plc .ck,html.dark .plc .ck{background:#1f2937}
 </style>
@@ -5586,7 +5587,7 @@ window.HOME_ROW2 = true;
    הכרטיס לא נעלם עד שכל המשימות סומנו. משימה שהמנהל מחק – נעלמת. אפשר גם "▶ דיווח" – נפתח דיווח ממולא, והשליחה מסמנת בוצע. */
 (() => {
   if (typeof IS_TEST === 'undefined' || !IS_TEST) return;
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'סידור העבודה שלך': 'Ваш план работ', 'קיבלתי את הסידור': 'План принят', 'בוצעו': 'выполнено', 'דיווח': 'Отчёт', 'סומן כבוצע': 'Отмечено как выполнено', 'הסימון בוטל': 'Отметка снята' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'סידור העבודה שלך': 'Ваш план работ', 'קיבלתי את הסידור': 'План принят', 'בוצעו': 'выполнено', 'דיווח': 'Отчёт', 'סומן כבוצע': 'Отмечено как выполнено', 'הסימון בוטל': 'Отметка снята', 'עוד': 'Ещё', 'משימות': 'задач', 'הצג פחות': 'Свернуть' }); } catch (e) {}
   const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
   const LS = 'plan_cache';
   let items = []; try { items = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
@@ -5626,6 +5627,8 @@ window.HOME_ROW2 = true;
     toast(ok ? '✅ ' + tr('קיבלתי את הסידור') : 'אין קליטה – נסה שוב'); paint(true);
   }
   let pend = null;
+  const openDone = new Set(), openMore = new Set();   // 20.12: ימים שבהם הטכנאי פתח את "בוצעו" / "עוד משימות"
+  const PL_SHOW = 3;
   function report(j) {
     if (draft && pend !== j.id) { pend = j.id; paint(true); setTimeout(() => { if (pend === j.id) { pend = null; paint(true); } }, 4000); return; }
     pend = null;
@@ -5641,7 +5644,7 @@ window.HOME_ROW2 = true;
       const days = [...new Set(items.map(j => j.planned_date))].filter(d => items.some(j => j.planned_date === d && !isDone(j, used))).sort();
       const anchor = document.getElementById('jb-box') || document.querySelector('#app .hero');
       if (!home || !anchor || !days.length) { if (old) old.remove(); return; }
-      const sig = items.map(j => j.id + ':' + j.status + ':' + (used.has(j.id) ? 1 : 0)).join(',') + '|' + [...act].join(',') + '|' + pend + '|' + days.join(',');
+      const sig = items.map(j => j.id + ':' + j.status + ':' + (used.has(j.id) ? 1 : 0)).join(',') + '|' + [...act].join(',') + '|' + pend + '|' + days.join(',') + '|' + [...openDone].join(',') + '|' + [...openMore].join(',');
       if (!force && old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
       if (old) old.remove();
       const box = document.createElement('div'); box.id = 'pl-box'; box.dataset.sig = sig; box.dir = 'rtl';
@@ -5653,7 +5656,15 @@ window.HOME_ROW2 = true;
         if (n) h4.style.marginTop = '12px';
         box.appendChild(h4);
         if (L.some(j => j.status === 'sent')) { const a = document.createElement('button'); a.type = 'button'; a.className = 'pl-acc'; a.textContent = act.has('acc') ? '⏳' : '✋ ' + tr('קיבלתי את הסידור'); a.onclick = () => acceptAll(L); box.appendChild(a); }
-        L.forEach(j => {
+        // 20.12 כרטיס קצר: רק 3 המשימות הפתוחות הבאות, השאר ב"עוד"; מה שבוצע מתקפל לשורה אחת
+        const opn = L.filter(j => !isDone(j, used)), dns = L.filter(j => isDone(j, used));
+
+        const fold = (txt, set) => { const f = document.createElement('button'); f.type = 'button'; f.className = 'pl-fold'; f.textContent = txt; f.onclick = () => { set.has(d) ? set.delete(d) : set.add(d); paint(true); }; return f; };
+        const addFolds = () => {
+          if (opn.length > PL_SHOW) box.appendChild(fold(openMore.has(d) ? '▴ ' + tr('הצג פחות') : '▾ ' + tr('עוד') + ' ' + (opn.length - PL_SHOW) + ' ' + tr('משימות'), openMore));
+          if (dns.length) box.appendChild(fold((openDone.has(d) ? '▴ ' : '▾ ') + '✓ ' + dns.length + ' ' + tr('בוצעו'), openDone));
+        };
+        const one = j => {
           const done = isDone(j, used);
           const c = document.createElement('div'); c.className = 'plc' + (done ? ' done' : '');
           const ck = document.createElement('button'); ck.type = 'button'; ck.className = 'ck'; ck.textContent = act.has(j.id) ? '⏳' : done ? '✓' : String(j.sort_order || ''); ck.style.color = done ? '#fff' : '#7c3aed';
@@ -5672,7 +5683,10 @@ window.HOME_ROW2 = true;
             tx.appendChild(a);
           }
           c.append(ck, tx); box.appendChild(c);
-        });
+        };
+        (openMore.has(d) ? opn : opn.slice(0, PL_SHOW)).forEach(one);
+        addFolds();
+        if (openDone.has(d)) dns.forEach(one);
       });
       anchor.parentNode.insertBefore(box, anchor.nextSibling);
     } catch (e) {}
