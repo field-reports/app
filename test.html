@@ -5581,12 +5581,11 @@ window.HOME_ROW2 = true;
 .dark .plc,html.dark .plc{background:#1f2937;color:#f9fafb}.dark .plc .pl-tx small,html.dark .plc .pl-tx small{color:#cbd5e1}.dark .plc .ck,html.dark .plc .ck{background:#1f2937}
 </style>
 <script>
-/* ===== 20.12 סידור עבודה מראש (בניסיון: test.html בלבד) =====
+/* ===== 20.12 סידור עבודה מראש (עלה לאוויר 20.12) =====
    המנהל שולח סידור ליום → כאן במסך הבית כרטיס סגול "סידור העבודה שלך" עם כל המשימות לפי הסדר.
    "✋ קיבלתי את הסידור" מאשר למנהל. על כל משימה – עיגול לסימון ✓ בוצע (לחיצה נוספת מבטלת סימון בטעות).
    הכרטיס לא נעלם עד שכל המשימות סומנו. משימה שהמנהל מחק – נעלמת. אפשר גם "▶ דיווח" – נפתח דיווח ממולא, והשליחה מסמנת בוצע. */
 (() => {
-  if (typeof IS_TEST === 'undefined' || !IS_TEST) return;
   try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'סידור העבודה שלך': 'Ваш план работ', 'קיבלתי את הסידור': 'План принят', 'בוצעו': 'выполнено', 'דיווח': 'Отчёт', 'סומן כבוצע': 'Отмечено как выполнено', 'הסימון בוטל': 'Отметка снята', 'עוד': 'Ещё', 'משימות': 'задач', 'הצג פחות': 'Свернуть' }); } catch (e) {}
   const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
   const LS = 'plan_cache';
@@ -5603,10 +5602,7 @@ window.HOME_ROW2 = true;
       const r = await fetch(SB_URL + '/rest/v1/jobs?select=*&urgent=eq.false&status=in.(sent,accepted,done)&assigned_to=eq.' + encodeURIComponent(uidOf(tok)) + '&or=(status.in.(sent,accepted),planned_date.gte.' + iso(from) + ')&order=planned_date.asc,sort_order.asc',   // 20.12: משימה פתוחה מופיעה תמיד, גם בתאריך שעבר
         { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
       if (r.ok) { items = await r.json(); try { localStorage.setItem(LS, JSON.stringify(items)); } catch (e) {} paint(true); }
-      // 20.12 בדיקה זמנית (רק בניסיון): הודעה קטנה פעם אחת בפתיחה – כמה משימות סידור נטענו
-      if (!window._plDbg) { window._plDbg = 1; let t = ''; if (!r.ok) { try { t = (await r.text()).slice(0, 80); } catch (e) {} }
-        setTimeout(() => toast(r.ok ? '📅 בדיקת סידור: נטענו ' + items.length + ' משימות' : '📅 בדיקת סידור: שגיאה ' + r.status + ' ' + t), 1500); }
-    } catch (e) { if (!window._plDbg) { window._plDbg = 1; setTimeout(() => toast('📅 בדיקת סידור: אין קליטה'), 1500); } } finally { busy = false; }
+    } catch (e) {} finally { busy = false; }
   }
   const rpc = async (fn, id) => { const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0; const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: id }) }); if (!r.ok) throw 0; return r.json(); };
   // דיווח שכבר נשלח/נשמר במכשיר על משימה – נחשב בוצע גם לפני שהשרת עדכן

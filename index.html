@@ -3873,8 +3873,11 @@ function waSummary(out, gps) {
   const g = re => (out.find(l => re.test(l[0])) || [])[1];
   // 14.12 תחזוקת HOT (תקלות / הרחבות): ההודעה בפורמט של מחלקת התחזוקה בלבד
   const hm = g(/^קטגוריה$/);
-  if ((hm === 'תקלות' || hm === 'הרחבות') && out.some(l => l[0] === "מס' טיקט")) {
+  if ((hm === 'תקלות' || hm === 'הרחבות' || hm === 'הנגשות') && out.some(l => l[0] === "מס' טיקט")) {
     const v = re => String(g(re) || '').trim();
+    if (hm === 'הנגשות') return ["*מס' טיקט: " + v(/^מס' טיקט$/) + '*', '\u200F━━━━━━━━━━━━',   // 20.12
+      '*מתחם:* ' + v(/^(מתחם|שם פרויקט(\/מפה)?)$/), '*עיר:* ' + v(/^עיר$/), '*רחוב:* ' + v(/^כתובת$/), '*בית:* ' + v(/^מספר בית$/),
+      '*ארונית:* ' + v(/^מספר ארונית$/), '*סוג העבודה:* הנגשה'].join('\n');
     return ["*מס' טיקט: " + v(/^מס' טיקט$/) + '*', '\u200F━━━━━━━━━━━━',
       '*מתחם:* ' + v(/^(מתחם|שם פרויקט(\/מפה)?)$/), '*עיר:* ' + v(/^עיר$/), '*רחוב:* ' + v(/^כתובת$/), '*בית:* ' + v(/^מספר בית$/),
       '*ארונית:* ' + v(/^מספר ארונית$/), '*סוג העבודה:* ' + (hm === 'תקלות' ? 'תקלה' : 'הרחבה'),
@@ -4884,16 +4887,17 @@ window.HOME_ROW2 = true;
     'תקלות': 'Неисправности', 'הרחבות': 'Расширения', 'צירי הזנה': 'Магистрали', 'עוצמות אור': 'Мощность сигнала',
     'הרחבות ארון במתחם': 'Расширение шкафа на объекте', 'ציר הזנה': 'Магистраль', 'איתור תקלה': 'Поиск неисправности', 'תאור התקלה': 'Описание неисправности',
     'הרחבת ארון ראשי': 'Расширение главного шкафа', 'מס׳ עבודה זמני': '№ временной работы', "מס' קלוז׳ר": '№ муфты', 'כמות היתוכים': 'Количество сварок',
+    'הנגשות': 'Обеспечение доступа', 'תמונות – הנגשות': 'Фото – обеспечение доступа', 'תיקון היתוך בקלוז׳ר': 'Ремонт сварки в муфте',
     'מנקודה': 'От точки', 'עד נקודה': 'До точки', 'איתור קרע בסיב': 'Поиск обрыва волокна', 'למשל קלוז׳ר / ארונית / עמוד': 'напр. муфта / шкаф / столб', 'פתרון – טקסט חופשי (עד 50 תווים)': 'Решение – свободный текст (до 50 символов)' }); } catch (e) {}
 
   /* 14.12 – עץ הבחירה (בסיס): תקלות → עוצמות אור / Optical Issue ; הרחבות → הרחבות ארון במתחם / ציר הזנה ; צירי הזנה (ישר לסעיפים).
      בכל לחצן אחרון נפתחת רשימת סעיפי המחירון. HP-30..33 הוסרו. "איתור תקלה" – ראשון, רק תחת תקלות. */
   const ST = 'בחירת עבודה';
-  const TREE = { 'תקלות': ['עוצמות אור', 'Optical Issue'], 'הרחבות': ['הרחבת ארון ראשי', 'ציר הזנה'], 'צירי הזנה': [] };   // 16.12: "הרחבות ארון במתחם" ← "הרחבת ארון ראשי"
+  const TREE = { 'תקלות': ['עוצמות אור', 'Optical Issue'], 'הרחבות': ['הרחבת ארון ראשי', 'ציר הזנה'], 'צירי הזנה': [], 'הנגשות': [] };   // 20.12: + הנגשות (טיקט, ארונית, יחידות עבודה, תמונות)   // 16.12: "הרחבות ארון במתחם" ← "הרחבת ארון ראשי"
   // 16.12 – פתרון (חובה): אפשרויות לבחירה בתקלות ובהרחבת ארון ראשי; בהרחבות → ציר הזנה הפתרון קבוע
   const BRK = 'איתור קרע בסיב', BRK_OLD = 'איתור קרע סיב בין ___ ל ___';   // 16.12: שם חדש; BRK_OLD – לטיוטות ישנות
   const hasBrk = () => (S.mtSolT || []).some(x => x === BRK || x === BRK_OLD);
-  const SOL_FIX = ['תיקון נזק בארונית', 'החלפת מפצל תקול', 'תיקון היתוך בארונית', 'תיקון ארונית מזינה', 'חיבור כבל אחרי תשתיות', BRK];
+  const SOL_FIX = ['תיקון נזק בארונית', 'החלפת מפצל תקול', 'תיקון היתוך בארונית', 'תיקון היתוך בקלוז׳ר', 'תיקון ארונית מזינה', 'חיבור כבל אחרי תשתיות', BRK];
   const SOL_EXT = ['הוספת מפצל 1:4', 'הוספת מפצל 1:8', 'הוספת פיגטייל'];
   const SOL_FEED = 'ניתוב סיב בציר הזנה';
   const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
@@ -4956,7 +4960,7 @@ window.HOME_ROW2 = true;
       // 14.12: פרטי הודעת התחזוקה – רק בתקלות ובהרחבות (צירי הזנה בינתיים בלי)
       const msgOn = () => S.hm1 === 'תקלות' || S.hm1 === 'הרחבות';
       tree.push(
-        f('mtCab', 'num', 'מספר ארונית', { dash: true, pLet: true, ph: 'ספרות, האות P, מקף (-) ונקודה (.)', show: msgOn }),
+        f('mtCab', 'num', 'מספר ארונית', { dash: true, pLet: true, ph: 'ספרות, האות P, מקף (-) ונקודה (.)', show: () => msgOn() || S.hm1 === 'הנגשות' }),
         f('mtBz', 'text', "מס' הזמנה בזק", { opt: 1, show: msgOn }),
         // 16.12: סוג סגירת התקלה – רק בתקלות (בהרחבות לא צריך)
         f('mtClose', 'choice', 'סוג סגירת התקלה', { o: ['Vertical', 'SP'], show: () => S.hm1 === 'תקלות' }),
@@ -5025,6 +5029,10 @@ window.HOME_ROW2 = true;
         if (has('FOC-11')) PH('תמונות – ארונית (FOC-11)', 'f11', ['ארונית כולל כבלים', 'בדיקת אור עם צב״ד', 'בדיקת אור עם דמוקס']);
         if (['FOC-1', 'FOC-2', 'FOC-3', 'FOC-13'].some(has)) PH('תמונות – קלוז׳ר', 'cl', ['מגש היתוכים', 'קלוז׳ר סגור', 'קלוז׳ר תלוי', 'סביבת עבודה מרחוק']);
         if (['FOC-15', 'FOC-16'].some(has)) PH('תמונות – Patch panel', 'pp', ['פנל פתוח', 'פנל תלוי במקום']);
+        // 20.12 הנגשות: 3 תמונות חובה + 5 לא חובה
+        if (S.hm1 === 'הנגשות') out.push({ title: 'תמונות – הנגשות', fields: [
+          ...['בדיקת אור עם דמוקס', 'תמונה של ארונית ראשית', 'תמונה של ארונית משנית'].map((l, j) => f('ph:hm:acc:' + (j + 1), 'photo', l)),
+          ...['תמונת קלוז׳ר תלוי', 'תמונה של מגש היתוכים', 'תמונה של סל איסוף', 'צילום כבלים בקלוז׳ר', 'צילום מרחוק של עמוד/גוב סגור'].map((l, j) => f('ph:hm:acc:' + (j + 4), 'photo', l + ' (לא חובה)', { opt: 1 }))] });
       }
       out.push(NOTES);
       return out;
@@ -5182,7 +5190,7 @@ window.HOME_ROW2 = true;
     const put = (k, v) => { v = String(v == null ? '' : v).trim(); if (v) S[k] = v; };
     put('mtTk', t.ticket); put('project', t.mitcham); put('city', t.city); put('address', t.address); put('hn', t.house);
     put('mtCab', t.cabinet); put('mtBz', t.bezeq_order);
-    if (['תקלות', 'הרחבות', 'צירי הזנה'].includes(t.category)) S.hm1 = t.category;
+    if (['תקלות', 'הרחבות', 'צירי הזנה', 'הנגשות'].includes(t.category)) S.hm1 = t.category;
     // 16.12 (ערב): Optical Issue → סוג תקלה ; SP → סוג סגירת התקלה
     if (t.fault_type && (!t.category || t.category === 'תקלות')) { S.hm1 = 'תקלות'; if (t.fault_type === 'Optical Issue') S.hm2 = 'Optical Issue'; else if (t.fault_type === 'עוצמות אור') S.hm2 = 'עוצמות אור'; else if (t.fault_type === 'SP') S.mtClose = 'SP'; }   // 17.12: עוצמות אור במקום SP (SP ישן ממשיך לעבוד)
     draw(); scrollTo(0, 0);
@@ -5337,7 +5345,7 @@ window.HOME_ROW2 = true;
 })();
 </script>
 <style>
-/* ===== 19.12 שיבוצי עבודה (בניסיון) ===== */
+/* ===== 19.12 שיבוצי עבודה ===== */
 #jb-box{margin:0 0 14px;border-radius:20px;padding:14px;color:#fff;position:relative;overflow:hidden;
   background:radial-gradient(130% 150% at 100% 0%,#fb7185 0%,#ef4444 40%,#b91c1c 100%);box-shadow:0 12px 30px rgba(239,68,68,.32)}
 #jb-box::after{content:"";position:absolute;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.1);left:-50px;bottom:-80px;pointer-events:none}
@@ -5373,6 +5381,18 @@ window.HOME_ROW2 = true;
 .dark .jbc,html.dark .jbc{background:#1f2937;color:#f9fafb}
 .dark .jbc small,html.dark .jbc small{color:#cbd5e1}
 .dark .jbc-t span,html.dark .jbc-t span{background:#374151;color:#e5e7eb}
+/* 20.12 כרטיס השיבוץ נמוך יותר (בערך בגובה של שני דיווחים) – הרוחב לא משתנה */
+#jb-box{padding:10px 12px}
+#jb-box h4{margin:0 0 4px;font-size:15px}
+#jb-box h4 i{min-width:22px;height:22px;font-size:12px}
+.jbc{padding:8px 10px;margin-top:6px;border-radius:14px}
+.jbc-t{margin-bottom:3px;gap:4px}
+.jbc-t span{font-size:11px;padding:1px 7px}
+.jbc b{font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jbc small{font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jbc-a{gap:6px;margin-top:6px}
+.jbc-a button,.jbc-a a{min-height:36px;font-size:13.5px;padding:0 8px;border-radius:10px;flex:0 0 auto}
+.jbc-a .jbc-acc,.jbc-a .jbc-go{flex:1 1 auto}
 </style>
 <script>
 /* ===== 19.12 שיבוצי עבודה – שלב 1: שיבוץ מיידי (בניסיון: test.html בלבד) =====
@@ -5494,23 +5514,26 @@ window.HOME_ROW2 = true;
         const ad = [[j.address, j.house].filter(Boolean).join(' '), j.city].filter(Boolean).join(', ');
         const b = document.createElement('b'); b.textContent = ad || '—';
         c.append(tg, b);
-        [[j.loc_type && j.loc_num ? j.loc_type + ' ' + j.loc_num : j.location, '📍 '], [j.contact, '📞 '], [j.notes, '📝 ']].forEach(([v, ic]) => { if (v) { const s = document.createElement('small'); s.textContent = ic + v; c.appendChild(s); } });
+        // 20.12 כרטיס נמוך יותר: מיקום, איש קשר והערות בשורה אחת
+        { const ln = [[j.loc_type && j.loc_num ? j.loc_type + ' ' + j.loc_num : j.location, '📍 '], [j.contact, '📞 '], [j.notes, '📝 ']].filter(([v]) => v).map(([v, ic]) => ic + v).join(' · ');
+          if (ln) { const s = document.createElement('small'); s.textContent = ln; c.appendChild(s); } }
         const ac = document.createElement('div'); ac.className = 'jbc-a';
         // 19.12 הכי פשוט: כפתור אחד בכל שלב – קודם "קיבלתי", ואחרי זה "התחל דיווח"
         if (j.status === 'sent') { const a = document.createElement('button'); a.type = 'button'; a.className = 'jbc-acc'; a.textContent = accBusy.has(j.id) ? '⏳' : '✋ ' + tr('קיבלתי'); a.onclick = () => accept(j); ac.appendChild(a); }
         else { const g = document.createElement('button'); g.type = 'button'; g.className = 'jbc-go' + (pend === j.id ? ' pend' : '');
           g.textContent = pend === j.id ? tr('הטיוטה תוחלף · לחץ שוב') : '▶ ' + tr('התחל דיווח'); g.onclick = () => start(j); ac.appendChild(g); }
-        const tl = document.createElement('div'); tl.className = 'jbc-a jbc-tools';
+        const tl = ac;   // 20.12 כל הכפתורים בשורה אחת – הכרטיס נמוך יותר
         const tbtn = (cl, txt, href, fn) => { const e = document.createElement(href ? 'a' : 'button'); e.className = cl; e.textContent = txt; if (href) { e.href = href; if (!/^tel:/.test(href)) { e.target = '_blank'; e.rel = 'noopener'; } } else { e.type = 'button'; e.onclick = fn; } tl.appendChild(e); };
         if (nPh(j)) tbtn('jbc-ph', '📷 ' + nPh(j) + ' ' + tr('תמונות'), '', () => showPhotos(j));
         const geo = j.lat != null && j.lng != null;
         if (ad || geo) tbtn('jbc-nav', '🧭 Waze', geo ? 'https://waze.com/ul?navigate=yes&ll=' + j.lat + ',' + j.lng : 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(ad));
         const tel = telOf(j.contact); if (tel) tbtn('jbc-tel', '📞 ' + tr('חייג'), 'tel:' + tel);
-        c.appendChild(ac); if (tl.children.length) c.appendChild(tl); box.appendChild(c);
+        c.appendChild(ac); box.appendChild(c);
       });
       anchor.parentNode.insertBefore(box, anchor.nextSibling);
     } catch (e) {}
   }
+  window.jbStart = start;   // 20.12 – גם מסידור העבודה אפשר לפתוח דיווח ממולא
   // הדיווח נשלח עם מזהה השיבוץ – השרת סוגר אותו (גם בשליחה מאוחרת של עבודה שנשמרה בלי קליטה)
   const inner = sbFetch;
   sbFetch = function (url, opts) {
@@ -5536,6 +5559,141 @@ window.HOME_ROW2 = true;
   st();
   setInterval(() => paint(), 1500);
   setInterval(load, 45000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+})();
+</script>
+<style>
+/* ===== 20.12 סידור עבודה מראש (בניסיון) ===== */
+#pl-box{margin:0 0 14px;border-radius:18px;padding:10px 12px;color:#fff;position:relative;overflow:hidden;background:radial-gradient(130% 150% at 100% 0%,#a78bfa 0%,#7c3aed 45%,#5b21b6 100%);box-shadow:0 10px 26px rgba(124,58,237,.3)}
+#pl-box h4{margin:0 0 6px;font-size:15px;font-weight:900;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#pl-box h4 i{font-style:normal;background:#fff;color:#6d28d9;border-radius:999px;padding:1px 9px;font-size:12px}
+#pl-box .pl-acc{display:block;width:100%;min-height:40px;margin:4px 0 6px;border:0;border-radius:12px;background:#fff;color:#6d28d9;font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+.plc{display:grid;grid-template-columns:38px 1fr;gap:8px;align-items:start;background:#fff;color:#111827;border-radius:13px;padding:8px 10px;margin-top:6px}
+.plc .ck{width:36px;height:36px;border-radius:50%;border:2.5px solid #7c3aed;background:#fff;color:#fff;font-size:18px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.plc.done .ck{background:#16a34a;border-color:#16a34a}
+.plc.done .pl-tx{opacity:.55}.plc.done .pl-tx b{text-decoration:line-through}
+.plc .pl-tx b{display:block;font-size:15px;line-height:1.25}
+.plc .pl-tx small{display:block;color:#475569;font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plc .pl-a{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+.plc .pl-a a,.plc .pl-a button{min-height:32px;padding:0 10px;border-radius:9px;border:0;font:inherit;font-weight:800;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.pl-fold{display:block;width:100%;min-height:34px;margin-top:6px;border:0;border-radius:11px;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.plc .pl-nav{background:#e0f2fe;color:#0369a1}.plc .pl-tel{background:#dcfce7;color:#15803d}.plc .pl-go{background:#111827;color:#fff}.plc .pl-go.pend{background:#b45309}
+.dark .plc,html.dark .plc{background:#1f2937;color:#f9fafb}.dark .plc .pl-tx small,html.dark .plc .pl-tx small{color:#cbd5e1}.dark .plc .ck,html.dark .plc .ck{background:#1f2937}
+</style>
+<script>
+/* ===== 20.12 סידור עבודה מראש (עלה לאוויר 20.12) =====
+   המנהל שולח סידור ליום → כאן במסך הבית כרטיס סגול "סידור העבודה שלך" עם כל המשימות לפי הסדר.
+   "✋ קיבלתי את הסידור" מאשר למנהל. על כל משימה – עיגול לסימון ✓ בוצע (לחיצה נוספת מבטלת סימון בטעות).
+   הכרטיס לא נעלם עד שכל המשימות סומנו. משימה שהמנהל מחק – נעלמת. אפשר גם "▶ דיווח" – נפתח דיווח ממולא, והשליחה מסמנת בוצע. */
+(() => {
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'סידור העבודה שלך': 'Ваш план работ', 'קיבלתי את הסידור': 'План принят', 'בוצעו': 'выполнено', 'דיווח': 'Отчёт', 'סומן כבוצע': 'Отмечено как выполнено', 'הסימון בוטל': 'Отметка снята', 'עוד': 'Ещё', 'משימות': 'задач', 'הצג פחות': 'Свернуть' }); } catch (e) {}
+  const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
+  const LS = 'plan_cache';
+  let items = []; try { items = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
+  let busy = false; const act = new Set();
+  const uidOf = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) { return ''; } };
+  const iso = d => d.toLocaleDateString('sv-SE');
+  const dmy = s => { const m = String(s || '').match(/^(\d{4})-(\d\d)-(\d\d)/); if (!m) return ''; const wd = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'][new Date(+m[1], m[2] - 1, +m[3]).getDay()]; return 'יום ' + wd + ' ' + m[3] + '/' + m[2]; };
+  async function load() {
+    if (busy) return; busy = true;
+    try {
+      const tok = await authToken(); if (!tok || tok === SB_KEY) return;
+      const from = new Date(); from.setDate(from.getDate() - 14);
+      const r = await fetch(SB_URL + '/rest/v1/jobs?select=*&urgent=eq.false&status=in.(sent,accepted,done)&assigned_to=eq.' + encodeURIComponent(uidOf(tok)) + '&or=(status.in.(sent,accepted),planned_date.gte.' + iso(from) + ')&order=planned_date.asc,sort_order.asc',   // 20.12: משימה פתוחה מופיעה תמיד, גם בתאריך שעבר
+        { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } });
+      if (r.ok) { items = await r.json(); try { localStorage.setItem(LS, JSON.stringify(items)); } catch (e) {} paint(true); }
+    } catch (e) {} finally { busy = false; }
+  }
+  const rpc = async (fn, id) => { const tok = await authToken(); if (!tok || tok === SB_KEY) throw 0; const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_id: id }) }); if (!r.ok) throw 0; return r.json(); };
+  // דיווח שכבר נשלח/נשמר במכשיר על משימה – נחשב בוצע גם לפני שהשרת עדכן
+  const usedHere = () => new Set((savedWorks || []).map(w => w && w.data && w.data.jobId).filter(Boolean));
+  const isDone = (j, used) => j.status === 'done' || used.has(j.id);
+  async function toggle(j) {
+    if (act.has(j.id)) return; act.add(j.id); paint(true);
+    try {
+      if (j.status === 'done') { if (j.report_id) throw 1; if (!(await rpc('job_plan_undo', j.id))) throw 0; j.status = 'accepted'; j.done_at = null; toast(tr('הסימון בוטל')); }
+      else { if (!(await rpc('job_plan_done', j.id))) throw 0; j.status = 'done'; j.done_at = new Date().toISOString(); j.accepted_at = j.accepted_at || j.done_at; try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} toast('✅ ' + tr('סומן כבוצע')); }
+      try { localStorage.setItem(LS, JSON.stringify(items)); } catch (e) {}
+    } catch (e) { toast(e === 1 ? 'המשימה נסגרה מדיווח – אי אפשר לבטל' : 'אין קליטה – נסה שוב'); }
+    act.delete(j.id); paint(true);
+  }
+  async function acceptAll(list) {
+    const L = list.filter(j => j.status === 'sent'); if (!L.length) return;
+    L.forEach(j => act.add('acc')); paint(true);
+    let ok = 0;
+    for (const j of L) { try { if (await rpc('job_accept', j.id)) { j.status = 'accepted'; j.accepted_at = new Date().toISOString(); ok++; } } catch (e) {} }
+    act.delete('acc'); try { localStorage.setItem(LS, JSON.stringify(items)); } catch (e) {}
+    toast(ok ? '✅ ' + tr('קיבלתי את הסידור') : 'אין קליטה – נסה שוב'); paint(true);
+  }
+  let pend = null;
+  const openDone = new Set(), openMore = new Set();   // 20.12: ימים שבהם הטכנאי פתח את "בוצעו" / "עוד משימות"
+  const PL_SHOW = 3;
+  function report(j) {
+    if (draft && pend !== j.id) { pend = j.id; paint(true); setTimeout(() => { if (pend === j.id) { pend = null; paint(true); } }, 4000); return; }
+    pend = null;
+    if (typeof window.jbStart === 'function') window.jbStart(Object.assign({}, j, { status: j.status === 'sent' ? 'sent' : 'accepted' }));
+  }
+  const telOf = c => { const m = String(c || '').match(/0\d[\d\s-]{7,11}\d/); return m ? m[0].replace(/[\s-]/g, '') : ''; };
+  function paint(force) {
+    try {
+      const old = document.getElementById('pl-box');
+      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const used = usedHere();
+      // ימים שעדיין יש בהם משימה פתוחה – הכרטיס נשאר עד שהכל סומן
+      const days = [...new Set(items.map(j => j.planned_date))].filter(d => items.some(j => j.planned_date === d && !isDone(j, used))).sort();
+      const anchor = document.getElementById('jb-box') || document.querySelector('#app .hero');
+      if (!home || !anchor || !days.length) { if (old) old.remove(); return; }
+      const sig = items.map(j => j.id + ':' + j.status + ':' + (used.has(j.id) ? 1 : 0)).join(',') + '|' + [...act].join(',') + '|' + pend + '|' + days.join(',') + '|' + [...openDone].join(',') + '|' + [...openMore].join(',');
+      if (!force && old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
+      if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'pl-box'; box.dataset.sig = sig; box.dir = 'rtl';
+      days.forEach((d, n) => {
+        const L = items.filter(j => j.planned_date === d), dn = L.filter(j => isDone(j, used)).length;
+        const h4 = document.createElement('h4'); h4.innerHTML = '📅 <span></span> <i></i>';
+        h4.querySelector('span').textContent = tr('סידור העבודה שלך') + ' · ' + dmy(d) + (d === iso(new Date()) ? ' (היום)' : '');
+        h4.querySelector('i').textContent = dn + '/' + L.length + ' ' + tr('בוצעו');
+        if (n) h4.style.marginTop = '12px';
+        box.appendChild(h4);
+        if (L.some(j => j.status === 'sent')) { const a = document.createElement('button'); a.type = 'button'; a.className = 'pl-acc'; a.textContent = act.has('acc') ? '⏳' : '✋ ' + tr('קיבלתי את הסידור'); a.onclick = () => acceptAll(L); box.appendChild(a); }
+        // 20.12 כרטיס קצר: רק 3 המשימות הפתוחות הבאות, השאר ב"עוד"; מה שבוצע מתקפל לשורה אחת
+        const opn = L.filter(j => !isDone(j, used)), dns = L.filter(j => isDone(j, used));
+
+        const fold = (txt, set) => { const f = document.createElement('button'); f.type = 'button'; f.className = 'pl-fold'; f.textContent = txt; f.onclick = () => { set.has(d) ? set.delete(d) : set.add(d); paint(true); }; return f; };
+        const addFolds = () => {
+          if (opn.length > PL_SHOW) box.appendChild(fold(openMore.has(d) ? '▴ ' + tr('הצג פחות') : '▾ ' + tr('עוד') + ' ' + (opn.length - PL_SHOW) + ' ' + tr('משימות'), openMore));
+          if (dns.length) box.appendChild(fold((openDone.has(d) ? '▴ ' : '▾ ') + '✓ ' + dns.length + ' ' + tr('בוצעו'), openDone));
+        };
+        const one = j => {
+          const done = isDone(j, used);
+          const c = document.createElement('div'); c.className = 'plc' + (done ? ' done' : '');
+          const ck = document.createElement('button'); ck.type = 'button'; ck.className = 'ck'; ck.textContent = act.has(j.id) ? '⏳' : done ? '✓' : String(j.sort_order || ''); ck.style.color = done ? '#fff' : '#7c3aed';
+          ck.title = done ? 'בוצע' : 'סמן כבוצע'; ck.onclick = () => { if (used.has(j.id) && j.status !== 'done') return; toggle(j); };
+          const tx = document.createElement('div'); tx.className = 'pl-tx';
+          const ad = [[j.address, j.house].filter(Boolean).join(' '), j.city].filter(Boolean).join(', ');
+          const b = document.createElement('b'); b.textContent = ad || '—';
+          const sm = document.createElement('small'); sm.textContent = [j.company, j.work_type, j.loc_type && j.loc_num ? '📍 ' + j.loc_type + ' ' + j.loc_num : '', j.ticket ? 'טיקט ' + j.ticket : '', j.notes ? '📝 ' + j.notes : ''].filter(Boolean).join(' · ');
+          tx.append(b, sm);
+          if (!done) {
+            const a = document.createElement('div'); a.className = 'pl-a';
+            const geo = j.lat != null && j.lng != null;
+            if (ad || geo) { const e = document.createElement('a'); e.className = 'pl-nav'; e.textContent = '🧭 Waze'; e.target = '_blank'; e.rel = 'noopener'; e.href = geo ? 'https://waze.com/ul?navigate=yes&ll=' + j.lat + ',' + j.lng : 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(ad); a.appendChild(e); }
+            const tel = telOf(j.contact); if (tel) { const e = document.createElement('a'); e.className = 'pl-tel'; e.textContent = '📞'; e.href = 'tel:' + tel; a.appendChild(e); }
+            const g = document.createElement('button'); g.type = 'button'; g.className = 'pl-go' + (pend === j.id ? ' pend' : ''); g.textContent = pend === j.id ? tr('הטיוטה תוחלף · לחץ שוב') : '▶ ' + tr('דיווח'); g.onclick = () => report(j); a.appendChild(g);
+            tx.appendChild(a);
+          }
+          c.append(ck, tx); box.appendChild(c);
+        };
+        (openMore.has(d) ? opn : opn.slice(0, PL_SHOW)).forEach(one);
+        addFolds();
+        if (openDone.has(d)) dns.forEach(one);
+      });
+      anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    } catch (e) {}
+  }
+  const st = () => { const app = document.getElementById('app'); if (!app) return setTimeout(st, 500); new MutationObserver(() => paint()).observe(app, { childList: true, subtree: true }); paint(true); load(); };
+  st();
+  setInterval(() => paint(), 1500);
+  setInterval(load, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 })();
 </script>
