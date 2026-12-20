@@ -5671,7 +5671,7 @@ window.HOME_ROW2 = true;
           const tx = document.createElement('div'); tx.className = 'pl-tx';
           const ad = [[j.address, j.house].filter(Boolean).join(' '), j.city].filter(Boolean).join(', ');
           const b = document.createElement('b'); b.textContent = ad || '—';
-          const sm = document.createElement('small'); sm.textContent = [j.company, j.work_type, j.loc_type && j.loc_num ? '📍 ' + j.loc_type + ' ' + j.loc_num : '', j.ticket ? 'טיקט ' + j.ticket : '', j.notes ? '📝 ' + j.notes : ''].filter(Boolean).join(' · ');
+          const sm = document.createElement('small'); sm.textContent = [j.company, j.work_type, j.fault_type, j.loc_type && j.loc_num ? '📍 ' + j.loc_type + ' ' + j.loc_num : '', j.ticket ? 'טיקט ' + j.ticket : '', j.notes ? '📝 ' + j.notes : ''].filter(Boolean).join(' · ');
           tx.append(b, sm);
           if (!done) {
             const a = document.createElement('div'); a.className = 'pl-a';
