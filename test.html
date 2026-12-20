@@ -3193,6 +3193,13 @@ function accountRow() {
   );
 }
 
+/* 21.12 סבב ניקוי: גיבוי עבודות, שחזור מגיבוי והחלפת משתמש – בתפריט קטן "⋯ עוד" (הדיווחים נשלחים לשרת לבד) */
+function moreRow() {
+  const d = document.createElement('details'); d.className = 'more-row';
+  const sm = document.createElement('summary'); sm.textContent = '⋯ ' + (typeof I18N !== 'undefined' && I18N.t ? I18N.t('עוד') : 'עוד');
+  d.appendChild(sm); d.appendChild(backupRow()); d.appendChild(accountRow());
+  return d;
+}
 function backupRow() {
   const persist = async () => {
     await idb('put', 'saved_works', savedWorks);
@@ -3653,8 +3660,7 @@ const draw = (preserveFocus = false) => {
       ),
       pushRow(),
       ...savedWorksSection(),
-      backupRow(),
-      accountRow(),
+      moreRow(),   // 21.12 סבב ניקוי: גיבוי, שחזור והחלפת משתמש בתוך "⋯ עוד"
       h('div', { cls: 'sub-muted', style: 'text-align:center;margin:12px 0 4px;font-size:12px;opacity:.7' }, 'גרסה ' + lrm(APP_VER))
     ];
   } else if (i >= st.length) {
@@ -5345,6 +5351,11 @@ window.HOME_ROW2 = true;
 })();
 </script>
 <style>
+/* 21.12 "⋯ עוד" */
+details.more-row{margin-top:10px}
+details.more-row>summary{list-style:none;cursor:pointer;text-align:center;padding:10px;border-radius:14px;color:var(--muted,#64748b);font-weight:700}
+details.more-row>summary::-webkit-details-marker{display:none}
+details.more-row[open]>summary{color:inherit}
 /* ===== 19.12 שיבוצי עבודה ===== */
 #jb-box{margin:0 0 14px;border-radius:20px;padding:14px;color:#fff;position:relative;overflow:hidden;
   background:radial-gradient(130% 150% at 100% 0%,#fb7185 0%,#ef4444 40%,#b91c1c 100%);box-shadow:0 12px 30px rgba(239,68,68,.32)}
