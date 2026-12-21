@@ -276,8 +276,8 @@ async function drawSheet(){
  x.strokeStyle='#555';x.lineWidth=2;x.strokeRect(60,32,1500,200);
  x.direction='rtl';x.textAlign='right';x.fillStyle='#111';x.font='400 19px Rubik, Arial';
  [[1480,[['קוד קו בזק',h.code],['אורך תוואי',routeLen()],['אורך כללי',h.total],['אורך כללי לאחר השחלה',totalLen()],['מספר תוף',S.drums.map(d=>d.drum).join(', ')]]],
-  [1180,[['כתובת צד א',h.a],['כתובת צד ב',h.b],['שם מתכנן',h.planner]]],
-  [760,[['שם מפקח',h.sup],['שם רחוב',h.street||S.addr],['קבלן מבצע',h.contractor],['תאריך ביצוע',heDate(S.date)]]],
+  [1180,[['כתובת צד א',h.a],['כתובת צד ב',h.b],['שם מתכנן',h.planner],['שם צוות',S.team]]],
+  [760,[['שם פרויקט',S.project],['שם מפקח',h.sup],['שם רחוב',h.street||S.addr],['קבלן מבצע',h.contractor],['תאריך ביצוע',heDate(S.date)]]],
   [400,[['מספר כבל',h.cable],['סוג כבל',h.type],['גודל כבל',h.size],['עיר',h.city]]]
  ].forEach(([cx,L])=>L.forEach(([l,v],k)=>x.fillText(l+': '+(v??''),cx,(L.length>4?72:82)+k*(L.length>4?35:38))));
  const pos=k=>{const rr=Math.floor(k/C),i=k%C,col=rr%2?i:C-1-i;return{cx:195+col*206,y:300+rr*170,rr,col}};
@@ -301,7 +301,7 @@ async function drawSheet(){
  });
  x.fillStyle='#333';x.font='400 17px Rubik, Arial';
  if(g.some(v=>v.skip||v.added)){x.fillStyle='#777';x.font='400 15px Rubik, Arial';x.fillText('מסגרת כתומה = גוב שנוסף בשטח · מסגרת מקווקוות = לא בוצע',W/2,H-50);x.fillStyle='#333';x.font='400 17px Rubik, Arial'}
- x.fillText('מידות סופיות לאחר ביצוע · מולא ע״י '+S.tech+' · '+S.team+' · '+heDate(S.date)+S.locs.map((l,i)=>l?' · קצה '+(i?'ב':'א')+' גוב '+endGov(i)+' '+l.lat+', '+l.lng:'').join(''),W/2,H-22);
+ x.fillText('מידות סופיות לאחר ביצוע · '+S.team+' · '+heDate(S.date)+S.locs.map((l,i)=>l?' · קצה '+(i?'ב':'א')+' גוב '+endGov(i)+' '+l.lat+', '+l.lng:'').join(''),W/2,H-22);
  S.sheet=c.toDataURL('image/jpeg',.9);
  const im=$('sheetImg');if(im)im.src=S.sheet;
 }
