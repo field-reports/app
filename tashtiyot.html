@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>פיילוט תשתיות</title>
-<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואת השוחות, וסרטון פתיחת גוב וסרטון סגירת גוב, חובה, עד 15 שניות כל אחד, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; המיקום נשמר בצילום של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
+<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואם צריך גם שוחות, וסרטון פתיחת גוב וסרטון סגירת גוב, חובה, עד 15 שניות כל אחד, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; המיקום נשמר בצילום של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -219,17 +219,17 @@ photos:()=>`
  <div class="tiles">
   ${[0,1].map(i=>`<label class="photo" for="ph${i}" style="min-height:150px;font-size:19px">${S.photos[i]?`<img src="${S.photos[i]}" alt="קצה ${i?'ב':'א'}">`:`📷<br>קצה ${i?'ב':'א'}<br><small style="font-weight:600;color:var(--mute)">גוב ${esc(endGov(i))}</small>`}<input type="file" id="ph${i}" data-ph="${i}" accept="image/*" capture="environment"></label>`).join('')}
  </div>
- <label>שוחות</label>
+ <label>שוחות <span style="font-weight:400;color:var(--mute)">(לא חובה, אפשר כמה תמונות)</span></label>
  <div class="tiles">
   ${S.shafts.map((src,k)=>`<div class="photo" style="min-height:150px;position:relative"><img src="${src}" alt="שוחה ${k+1}"><button data-rmshaft="${k}" style="position:absolute;top:6px;left:6px;background:#c62828;color:#fff;border-radius:20px;min-height:36px;padding:0 12px;font-size:14px">מחק</button></div>`).join('')}
-  ${S.shafts.length<8?`<label class="photo" for="sh" style="min-height:150px;font-size:19px">📷<br>${S.shafts.length?'עוד שוחה':'תמונת שוחה'}<input type="file" id="sh" accept="image/*" capture="environment"></label>`:''}
+  ${S.shafts.length<12?`<label class="photo" for="sh" style="min-height:150px;font-size:19px">📷<br>${S.shafts.length?'עוד תמונות':'תמונות שוחה'}<input type="file" id="sh" accept="image/*" multiple></label>`:''}
  </div>
  ${[['open','סרטון פתיחת גוב'],['close','סרטון סגירת גוב']].map(([k,t])=>`<label>${t} <span style="font-weight:400;color:var(--mute)">(חובה, עד 15 שניות)</span></label>
  <label class="photo" for="v_${k}" style="min-height:100px;font-size:20px;border-color:var(--mute)">${S.vids[k]?`<video src="${S.vids[k]}" controls playsinline style="width:100%;max-height:240px"></video>`:'🎥 צלם סרטון'}<input type="file" id="v_${k}" data-vid="${k}" accept="video/*" capture="environment"></label>
  ${S.vidErr[k]?`<p style="color:#c62828;font-weight:800;text-align:center;margin:8px 0 0">${esc(S.vidErr[k])}</p>`:''}
  ${S.vids[k]?`<button class="ghost" data-rmvid="${k}" style="margin-top:8px;min-height:48px;font-size:16px">מחק סרטון</button>`:''}`).join('')}
- <button class="big" id="okPhotos" ${S.photos[0]&&S.photos[1]&&S.shafts.length&&S.vids.open&&S.vids.close?'':'disabled'} style="margin-top:18px">המשך ←</button>
- ${S.photos[0]&&S.photos[1]&&S.shafts.length&&S.vids.open&&S.vids.close?'':'<p class="note" style="margin-top:4px">צריך תמונה של שני הקצוות, לפחות תמונת שוחה אחת, וסרטון פתיחה וסרטון סגירה</p>'}`,
+ <button class="big" id="okPhotos" ${S.photos[0]&&S.photos[1]&&S.vids.open&&S.vids.close?'':'disabled'} style="margin-top:18px">המשך ←</button>
+ ${S.photos[0]&&S.photos[1]&&S.vids.open&&S.vids.close?'':'<p class="note" style="margin-top:4px">צריך תמונה של שני הקצוות, סרטון פתיחה וסרטון סגירה</p>'}`,
 sum:()=>`
  <button class="back" data-b="photos">→ חזרה</button>
  <h1>הכול נכון?</h1>
@@ -246,7 +246,7 @@ sum:()=>`
  <div class="row"><span>קצה א · גוב ${esc(endGov(0))}</span>${locRow(0)}</div>
  <div class="row"><span>קצה ב · גוב ${esc(endGov(1))}</span>${locRow(1)}</div>
  <div class="row"><span>תמונות קצוות</span><b>2 ✓</b></div>
- <div class="row"><span>תמונות שוחה</span><b>${S.shafts.length} ✓</b></div>
+ <div class="row"><span>תמונות שוחה</span><b>${S.shafts.length||'אין'}</b></div>
  <div class="row"><span>סרטונים</span><b>פתיחה ✓ · סגירה ✓</b></div>
  <button class="big" id="send" style="margin-top:22px;background:var(--ok);color:#fff;box-shadow:0 6px 0 #146b39">שלח דיווח ✓</button>`,
 done:()=>{const l=LOG[LOG.length-1];return`
@@ -393,7 +393,7 @@ document.addEventListener('change',e=>{
  const f=e.target.files?.[0];if(!f)return;
  if(e.target.dataset.ph!=null)grabLoc(+e.target.dataset.ph);
  if(e.target.dataset.ph!=null){const i=+e.target.dataset.ph,r=new FileReader();FILES.ends[i]=f;r.onload=()=>{S.photos[i]=r.result;draw()};r.readAsDataURL(f)}
- if(e.target.id==='sh'){const r=new FileReader();FILES.shafts.push(f);r.onload=()=>{S.shafts.push(r.result);draw()};r.readAsDataURL(f)}
+ if(e.target.id==='sh'){[...e.target.files].slice(0,12-S.shafts.length).forEach(f=>{const r=new FileReader();FILES.shafts.push(f);r.onload=()=>{S.shafts.push(r.result);draw()};r.readAsDataURL(f)})}
  if(e.target.dataset.vid){const k=e.target.dataset.vid,url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
   v.onloadedmetadata=()=>{if(v.duration>15.5){URL.revokeObjectURL(url);S.vids[k]='';S.vidErr[k]='הסרטון ארוך מ־15 שניות ולא נשמר. צלם שוב, קצר יותר.'}else{FILES.vids[k]=f;S.vids[k]=url;S.vidLen[k]=Math.round(v.duration);S.vidErr[k]=''}draw()};
   v.onerror=()=>{FILES.vids[k]=f;S.vids[k]=url;S.vidErr[k]='';draw()};v.src=url}
@@ -402,7 +402,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.tar
 
 const h=window.claude?.hot;
 h?.snapshot(()=>({...S,photos:[],shafts:[],vids:{open:'',close:''},sheet:''}));
-const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(!S.vids)S.vids={open:'',close:''};if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.shafts?.length&&S.vids?.open&&S.vids?.close))S.step='photos';draw()};
+const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(!S.vids)S.vids={open:'',close:''};if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.vids?.open&&S.vids?.close))S.step='photos';draw()};
 h?.ready?h.ready(start):start(h?.data??{});
 }
 </script>
