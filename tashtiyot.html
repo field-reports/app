@@ -133,7 +133,7 @@ const heDate=s=>s?s.split('-').reverse().join('/'):'';
 const HDR={code:'991226802',total:'2105',a:'בית שמש שדרות יגאל אלון 555',b:'בית שמש בן צבי 15',planner:'אר גמן',sup:'',street:'',contractor:'תייקום',cable:'10611',type:'שחור פס לבן',size:'144',city:'ציר בית שמש-מסמייה'};
 const PLAN=[['198504',0,1,20],['198345',73,106,122],['202133',108,237,257],['192132',86,344,364],['192131',47,'',''],['162130',49,'',''],['162129',44,508,528],['172128',43,575,588],['162127',76,'',''],['182126',48,617,637],['182125',85,825,845],['162185',58,904,924],['142186',99,1037,1057],['182187',100,1163,1183],['152188',12,1198,1218],['197538',82,1301,1321],['172189',44,1370,1390],['177799',24,1416,1436],['182202',62,1505,1525],['202201',75,1603,1623],['172192',31,1666,1686],['182193',60,1734,1754],['172194',18,1780,1800],['202195',71,1875,1895],['172196',49,1943,1963],['182197',66,2034,2054],['152198',29,2085,2105]];
 const newRoute=()=>({hdr:{...HDR},govs:PLAN.map(([n,d])=>({n,d,a:'',b:''}))});
-const blank=()=>({date:today(),project:'',addr:'',drums:[],drum:'',len:0,locs:[null,null],locErr:['',''],photos:[],shafts:[],vids:{open:'',close:''},vidErr:{},vidLen:{},route:newRoute(),gi:0,sheet:'',t0:Date.now(),backs:0,fixes:0});
+const blank=()=>({date:today(),project:'',city:'',addr:'',drums:[],drum:'',len:0,locs:[null,null],locErr:['',''],photos:[],shafts:[],vids:{open:'',close:''},vidErr:{},vidLen:{},route:newRoute(),gi:0,sheet:'',t0:Date.now(),backs:0,fixes:0});
 const R=()=>S.route;
 const live=()=>R().govs.filter(g=>!g.skip);
 const filled=g=>g.a!==''&&g.b!=='';
@@ -172,6 +172,8 @@ info:()=>`
  <input class="f" id="date" type="date" value="${esc(S.date)}" dir="ltr" style="text-align:right">
  <label for="project">שם פרויקט</label>
  <input class="f" id="project" value="${esc(S.project)}" placeholder="למשל: חדרה מערב" autocomplete="off">
+ <label for="city">עיר <span style="font-weight:400;color:var(--mute)">(לא חובה – למשל בעבודה על ציר)</span></label>
+ <input class="f" id="city" value="${esc(S.city)}" placeholder="למשל: בית שמש" autocomplete="off">
  <label for="addr">כתובת <span style="font-weight:400;color:var(--mute)">(לא חובה)</span></label>
  <input class="f" id="addr" value="${esc(S.addr)}" placeholder="למשל: הרצל 12" autocomplete="off">
  <button class="big" id="okInfo" style="margin-top:22px">המשך ←</button>`,
@@ -238,6 +240,7 @@ sum:()=>`
  <div class="row"><span>תאריך</span><b>${heDate(S.date)}</b></div>
  <div class="row"><span>פרויקט</span><b>${esc(S.project)}</b></div>
  <div class="row"><span>מספר כבל</span><b>${esc(R().hdr.cable)}</b></div>
+ ${S.city?`<div class="row"><span>עיר</span><b>${esc(S.city)}</b></div>`:''}
  ${S.addr?`<div class="row"><span>כתובת</span><b>${esc(S.addr)}</b></div>`:''}
  <div style="margin-top:14px">${drumList()}</div>
  <div class="row"><span>סה״כ כבל</span><b>${totalLen()} מטר</b></div>
@@ -278,7 +281,7 @@ async function drawSheet(){
  [[1480,[['קוד קו בזק',h.code],['אורך תוואי',routeLen()],['אורך כללי',h.total],['אורך כללי לאחר השחלה',totalLen()],['מספר תוף',S.drums.map(d=>d.drum).join(', ')]]],
   [1180,[['כתובת צד א',h.a],['כתובת צד ב',h.b],['שם מתכנן',h.planner],['שם צוות',S.team]]],
   [760,[['שם פרויקט',S.project],['שם מפקח',h.sup],['שם רחוב',h.street||S.addr],['קבלן מבצע',h.contractor],['תאריך ביצוע',heDate(S.date)]]],
-  [400,[['מספר כבל',h.cable],['סוג כבל',h.type],['גודל כבל',h.size],['עיר',h.city]]]
+  [400,[['מספר כבל',h.cable],['סוג כבל',h.type],['גודל כבל',h.size],['עיר',S.city]]]
  ].forEach(([cx,L])=>L.forEach(([l,v],k)=>x.fillText(l+': '+(v??''),cx,(L.length>4?72:82)+k*(L.length>4?35:38))));
  const pos=k=>{const rr=Math.floor(k/C),i=k%C,col=rr%2?i:C-1-i;return{cx:195+col*206,y:300+rr*170,rr,col}};
  x.strokeStyle='#111';x.lineWidth=2.5;x.textAlign='center';x.font='400 17px Rubik, Arial';
@@ -316,7 +319,7 @@ const endGov=i=>{const g=live();return g.length?(g[i?g.length-1:0].n||'—'):'�
 const locRow=i=>S.locs[i]?`<b><span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span><br><a href="https://waze.com/ul?ll=${S.locs[i].lat},${S.locs[i].lng}&navigate=yes" target="_blank" rel="noopener">Waze</a> · <a href="https://www.google.com/maps?q=${S.locs[i].lat},${S.locs[i].lng}" target="_blank" rel="noopener">מפות</a></b>`:`<b style="color:var(--mute);font-weight:400">${S.locErr[i]?'לא זמין בגרסת הניסיון':'מאתר…'}</b>`;
 function waText(){
  const L=live(),e=i=>{const l=S.locs[i];return `קצה ${i?'ב':'א'}: גוב ${endGov(i)}`+(l?` – ${l.lat}, ${l.lng}\nhttps://www.google.com/maps?q=${l.lat},${l.lng}`:'')};
- return [`*דיווח השחלת כבל*`,`תאריך: ${heDate(S.date)}`,`טכנאי: ${S.tech} · צוות: ${S.team}`,`פרויקט: ${S.project}`+(S.addr?` · ${S.addr}`:''),
+ return [`*דיווח השחלת כבל*`,`תאריך: ${heDate(S.date)}`,`טכנאי: ${S.tech} · צוות: ${S.team}`,`פרויקט: ${S.project}`+(S.city?` · ${S.city}`:'')+(S.addr?` · ${S.addr}`:''),
   `מספר כבל: ${R().hdr.cable}`,`תופים: ${S.drums.map(d=>d.drum).join(', ')}`,
   `אורך כללי (מתכנן): ${R().hdr.total} מ׳`,`אורך כללי לאחר השחלה: ${totalLen()} מ׳`,`אורך תוואי: ${routeLen()} מ׳`,
   `גובים עם מידות: ${L.length-missing()} מתוך ${L.length}`+(R().govs.some(g=>g.skip)?` · לא בוצעו: ${R().govs.filter(g=>g.skip).length}`:'')+(R().govs.some(g=>g.added)?` · נוספו בשטח: ${R().govs.filter(g=>g.added).length}`:''),
@@ -360,7 +363,7 @@ document.addEventListener('click',e=>{
   case'start':S.tech=$('tech').value.trim();if(!S.tech){bad('tech');return}
    try{localStorage.setItem('pilotTech',S.tech)}catch(x){}
    Object.assign(S,blank());resetFiles();go('info');break;
-  case'okInfo':S.team=$('team').value.trim();if(!S.team){bad('team');return}try{localStorage.setItem('pilotTeam',S.team)}catch(x){}S.date=$('date').value;S.project=$('project').value.trim();S.addr=$('addr').value.trim();
+  case'okInfo':S.team=$('team').value.trim();if(!S.team){bad('team');return}try{localStorage.setItem('pilotTeam',S.team)}catch(x){}S.date=$('date').value;S.project=$('project').value.trim();S.city=$('city').value.trim();S.addr=$('addr').value.trim();
    if(!S.date){bad('date');return}if(!S.project){bad('project');return}go('cable');break;
   case'addDrum':R().hdr.cable=$('cab').value.trim();if(takeDrum())draw();break;
   case'okCable':R().hdr.cable=$('cab').value.trim();if(!R().hdr.cable){bad('cab');return}if(!takeDrum())return;if(!S.drums.length){bad('drum');return}go('route');break;
