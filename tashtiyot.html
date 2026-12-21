@@ -365,8 +365,8 @@ document.addEventListener('click',e=>{
   case'addDrum':R().hdr.cable=$('cab').value.trim();if(takeDrum())draw();break;
   case'okCable':R().hdr.cable=$('cab').value.trim();if(!R().hdr.cable){bad('cab');return}if(!takeDrum())return;if(!S.drums.length){bad('drum');return}go('route');break;
   case'toSheet':{const g=R().govs,bn=g.findIndex(v=>v.added&&!v.skip&&!v.n);if(bn>=0){bad('n_'+bn);return}
-   const L=g.map((v,k)=>k).filter(k=>!g[k].skip),f=L.filter(k=>filled(g[k]));
-   if(f.length){const first=f[0],last=f[f.length-1],ends=L.filter(k=>(k<first||k>last)&&!filled(g[k]));if(ends.length){S.ask=ends;draw();return}}
+   const any=v=>v.a!==''||v.b!=='',L=g.map((v,k)=>k).filter(k=>!g[k].skip),f=L.filter(k=>any(g[k]));
+   if(f.length){const first=f[0],last=f[f.length-1],ends=L.filter(k=>(k<first||k>last)&&!any(g[k]));if(ends.length){S.ask=ends;draw();return}}
    go('sheet');break}
   case'askSkip':S.ask.forEach(k=>R().govs[k].skip=true);S.ask=null;go('sheet');break;
   case'askKeep':S.ask=null;go('sheet');break;
