@@ -142,6 +142,8 @@ const cableLen=()=>Math.max(0,...R().govs.flatMap(g=>[+g.a||0,+g.b||0]));
 const missing=()=>live().filter(g=>!filled(g)).length;
 let S={step:'home',tech:'',team:'',...blank()};
 let LOG=[];
+const FILES={ends:[],shafts:[],vids:{}};
+const resetFiles=()=>{FILES.ends=[];FILES.shafts=[];FILES.vids={}};
 try{LOG=JSON.parse(localStorage.getItem('pilotLog')||'[]');S.tech=localStorage.getItem('pilotTech')||'';S.team=localStorage.getItem('pilotTeam')||''}catch(e){}
 const saveLog=()=>{try{localStorage.setItem('pilotLog',JSON.stringify(LOG))}catch(e){}};
 const STEPS=['info','cable','route','sheet','photos','sum'];
@@ -251,10 +253,12 @@ sum:()=>`
  <button class="big" id="send" style="margin-top:22px;background:var(--ok);color:#fff;box-shadow:0 6px 0 #146b39">שלח דיווח ✓</button>`,
 done:()=>{const l=LOG[LOG.length-1];return`
  <div class="done"><div class="check"><svg width="80" height="80" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
- <h1>נשלח!</h1><p class="sub">לקח לך ${l.sec} שניות</p>
- <button class="big" id="again">דיווח נוסף</button>
+ <h1>הדיווח נשמר!</h1><p class="sub">לקח לך ${l.sec} שניות</p>
+ <button class="big" id="wa" style="background:#25d366;color:#04210f;box-shadow:0 6px 0 #128c4a">שלח בוואטסאפ</button>
+ <p id="waMsg" class="note" style="margin:-6px 0 12px"></p>
+ <button class="ghost" id="again" style="margin-bottom:10px">דיווח נוסף</button>
  <button class="ghost" data-b="home">למסך הבית</button>
- <p class="note">בגרסת הניסיון הדיווח נשמר רק בטלפון הזה ולא נשלח לשום מקום</p></div>`},
+ <p class="note">בגרסת הניסיון הדיווח נשמר רק בטלפון הזה. בוואטסאפ נשלחים השרטוט, התמונות, הסרטונים והסיכום</p></div>`},
 pilot:()=>{
  const n=LOG.length,avg=n?Math.round(LOG.reduce((a,l)=>a+l.sec,0)/n):0,stuck=LOG.filter(l=>l.backs>2||l.sec>180).length;
  return`<button class="back" data-b="home">→ חזרה</button>
@@ -312,6 +316,29 @@ function grabLoc(i){
 }
 const endGov=i=>{const g=live();return g.length?(g[i?g.length-1:0].n||'—'):'—'};
 const locRow=i=>S.locs[i]?`<b><span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span><br><a href="https://waze.com/ul?ll=${S.locs[i].lat},${S.locs[i].lng}&navigate=yes" target="_blank" rel="noopener">Waze</a> · <a href="https://www.google.com/maps?q=${S.locs[i].lat},${S.locs[i].lng}" target="_blank" rel="noopener">מפות</a></b>`:`<b style="color:var(--mute);font-weight:400">${S.locErr[i]?'לא זמין בגרסת הניסיון':'מאתר…'}</b>`;
+function waText(){
+ const L=live(),e=i=>{const l=S.locs[i];return `קצה ${i?'ב':'א'}: גוב ${endGov(i)}`+(l?` – ${l.lat}, ${l.lng}\nhttps://www.google.com/maps?q=${l.lat},${l.lng}`:'')};
+ return [`*דיווח השחלת כבל*`,`תאריך: ${heDate(S.date)}`,`טכנאי: ${S.tech} · צוות: ${S.team}`,`פרויקט: ${S.project}`+(S.addr?` · ${S.addr}`:''),
+  `מספר כבל: ${R().hdr.cable}`,`תופים: ${S.drums.map(d=>d.drum+' ('+d.len+' מ׳)').join(', ')}`,
+  `אורך כללי (מתכנן): ${R().hdr.total} מ׳`,`אורך כללי לאחר השחלה: ${totalLen()} מ׳`,`אורך תוואי: ${routeLen()} מ׳`,
+  `גובים עם מידות: ${L.length-missing()} מתוך ${L.length}`+(R().govs.some(g=>g.skip)?` · לא בוצעו: ${R().govs.filter(g=>g.skip).length}`:'')+(R().govs.some(g=>g.added)?` · נוספו בשטח: ${R().govs.filter(g=>g.added).length}`:''),
+  e(0),e(1)].join('\n');
+}
+function dataUrlFile(u,name){const [h,b]=u.split(','),bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new File([a],name,{type:h.slice(5,h.indexOf(';'))})}
+function ren(f,base){const ext=(f.name.match(/\.[a-z0-9]+$/i)||[''])[0]||(f.type.startsWith('video')?'.mp4':'.jpg');return new File([f],base+ext,{type:f.type})}
+async function shareWA(btn){
+ const msg=$('waMsg'),text=waText(),cab=R().hdr.cable,files=[];
+ if(S.sheet)files.push(dataUrlFile(S.sheet,`שרטוט כבל ${cab}.jpg`));
+ FILES.ends.forEach((f,i)=>f&&files.push(ren(f,`קצה ${i?'ב':'א'} גוב ${endGov(i)}`)));
+ FILES.shafts.forEach((f,i)=>files.push(ren(f,`שוחה ${i+1} כבל ${cab}`)));
+ if(FILES.vids.open)files.push(ren(FILES.vids.open,`פתיחת גוב כבל ${cab}`));
+ if(FILES.vids.close)files.push(ren(FILES.vids.close,`סגירת גוב כבל ${cab}`));
+ try{
+  if(navigator.canShare&&files.length&&navigator.canShare({files})){await navigator.share({files,text});msg.textContent='נפתח חלון השיתוף – בחר וואטסאפ';return}
+  if(navigator.share){await navigator.share({text});msg.textContent='הטלפון לא תומך בשליחת קבצים מכאן – נשלח רק הסיכום';return}
+ }catch(e){if(e.name==='AbortError')return}
+ msg.innerHTML='אי אפשר לשתף מכאן. <a href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">פתח וואטסאפ עם הסיכום</a>';
+}
 function keep(f){const y=window.scrollY;f();window.scrollTo(0,y)}
 function bad(id){$(id).style.borderColor='#c62828';$(id).focus()}
 function takeDrum(){
@@ -328,15 +355,15 @@ document.addEventListener('click',e=>{
  if(t.dataset.skip!=null){const v=R().govs[+t.dataset.skip];v.skip=!v.skip;keep(draw);return}
  if(t.dataset.addg!=null){R().govs.splice(+t.dataset.addg,0,{n:'',d:'',a:'',b:'',added:true});keep(draw);setTimeout(()=>$('n_'+t.dataset.addg)?.focus(),0);return}
  if(t.dataset.rmg!=null){R().govs.splice(+t.dataset.rmg,1);keep(draw);return}
- if(t.dataset.rmshaft!=null){S.shafts.splice(+t.dataset.rmshaft,1);draw();return}
- if(t.dataset.rmvid){S.vids[t.dataset.rmvid]='';S.vidErr[t.dataset.rmvid]='';draw();return}
+ if(t.dataset.rmshaft!=null){S.shafts.splice(+t.dataset.rmshaft,1);FILES.shafts.splice(+t.dataset.rmshaft,1);draw();return}
+ if(t.dataset.rmvid){S.vids[t.dataset.rmvid]='';delete FILES.vids[t.dataset.rmvid];S.vidErr[t.dataset.rmvid]='';draw();return}
  if(t.dataset.del!=null){S.drum=$('drum')?.value||S.drum;S.drums.splice(+t.dataset.del,1);draw();return}
  if(t.dataset.d){const d=+t.dataset.d;if(d<0)S.fixes++;S.len=Math.max(0,S.len+d);$('q').value=S.len;return}
  switch(t.id){
   case'pl':go('pilot');break;
   case'start':S.tech=$('tech').value.trim();if(!S.tech){bad('tech');return}
    try{localStorage.setItem('pilotTech',S.tech)}catch(x){}
-   Object.assign(S,blank());go('info');break;
+   Object.assign(S,blank());resetFiles();go('info');break;
   case'okInfo':S.team=$('team').value.trim();if(!S.team){bad('team');return}try{localStorage.setItem('pilotTeam',S.team)}catch(x){}S.date=$('date').value;S.project=$('project').value.trim();S.addr=$('addr').value.trim();
    if(!S.date){bad('date');return}if(!S.project){bad('project');return}go('cable');break;
   case'addDrum':R().hdr.cable=$('cab').value.trim();if(takeDrum())draw();break;
@@ -352,7 +379,8 @@ document.addEventListener('click',e=>{
   case'okSheet':go('photos');break;
   case'okPhotos':go('sum');break;
   case'send':LOG.push({team:S.team,vl:(S.vidLen.open??'?')+'/'+(S.vidLen.close??'?'),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>`${d.drum}: ${d.len} מ׳`).join(' · '),at:new Date().toLocaleString('he-IL')});saveLog();go('done');break;
-  case'again':Object.assign(S,blank());go('info');break;
+  case'again':Object.assign(S,blank());resetFiles();go('info');break;
+  case'wa':shareWA(t);break;
   case'copy':{const txt=LOG.map(l=>`${l.tech}\t${l.sec} שניות\t${l.backs} חזרות\t${l.project}\t${l.items}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>t.textContent='הועתק ✓',()=>t.textContent='לא הצליח להעתיק');break}
   case'clear':if(t.dataset.sure){LOG=[];saveLog();draw()}else{t.dataset.sure=1;t.textContent='למחוק? לחץ שוב'}break;
  }
@@ -367,11 +395,11 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const f=e.target.files?.[0];if(!f)return;
  if(e.target.dataset.ph!=null)grabLoc(+e.target.dataset.ph);
- if(e.target.dataset.ph!=null){const i=+e.target.dataset.ph,r=new FileReader();r.onload=()=>{S.photos[i]=r.result;draw()};r.readAsDataURL(f)}
- if(e.target.id==='sh'){const r=new FileReader();r.onload=()=>{S.shafts.push(r.result);draw()};r.readAsDataURL(f)}
+ if(e.target.dataset.ph!=null){const i=+e.target.dataset.ph,r=new FileReader();FILES.ends[i]=f;r.onload=()=>{S.photos[i]=r.result;draw()};r.readAsDataURL(f)}
+ if(e.target.id==='sh'){const r=new FileReader();FILES.shafts.push(f);r.onload=()=>{S.shafts.push(r.result);draw()};r.readAsDataURL(f)}
  if(e.target.dataset.vid){const k=e.target.dataset.vid,url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
-  v.onloadedmetadata=()=>{if(v.duration>15.5){URL.revokeObjectURL(url);S.vids[k]='';S.vidErr[k]='הסרטון ארוך מ־15 שניות ולא נשמר. צלם שוב, קצר יותר.'}else{S.vids[k]=url;S.vidLen[k]=Math.round(v.duration);S.vidErr[k]=''}draw()};
-  v.onerror=()=>{S.vids[k]=url;S.vidErr[k]='';draw()};v.src=url}
+  v.onloadedmetadata=()=>{if(v.duration>15.5){URL.revokeObjectURL(url);S.vids[k]='';S.vidErr[k]='הסרטון ארוך מ־15 שניות ולא נשמר. צלם שוב, קצר יותר.'}else{FILES.vids[k]=f;S.vids[k]=url;S.vidLen[k]=Math.round(v.duration);S.vidErr[k]=''}draw()};
+  v.onerror=()=>{FILES.vids[k]=f;S.vids[k]=url;S.vidErr[k]='';draw()};v.src=url}
 });
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='q')$('okCable').click();const m=/^([abdn])_(\d+)$/.exec(id);if(m){e.preventDefault();const k=+m[2];let nx=m[1]==='d'||m[1]==='n'?'a_'+k:m[1]==='a'?'b_'+k:null;if(!nx){let j=k+1;while(R().govs[j]?.skip)j++;nx=R().govs[j]?.added&&!R().govs[j].n?'n_'+j:'a_'+j}($(nx)||$('toSheet')).focus()}});
 
