@@ -5175,6 +5175,7 @@ window.HOME_ROW2 = true;
 #mt-phv .mtv-l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;align-items:center}
 #mt-phv .mtv-l img{max-width:100%;border-radius:10px;background:#222;cursor:zoom-in}
 .mtv-sv{border:0;border-radius:12px;padding:11px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;min-height:44px}
+.mtt-nav{text-align:center;text-decoration:none;box-sizing:border-box;border-style:solid!important;border-color:#7dd3fc!important;background:#e0f2fe!important;color:#075985!important}
 .mtv-doc{background:#fff7ed;border-radius:14px;padding:14px;gap:10px!important}.mtv-dh{color:#9a3412;font-weight:900;font-size:18px;text-align:center}.mtv-op{display:block;text-align:center;text-decoration:none;background:#0f4c81}
 .mtv-l .mtv-it{display:flex;flex-direction:column;gap:6px;align-items:stretch;width:100%;max-width:640px}
 .mtv-z{position:fixed;inset:0;z-index:100003;background:#000;display:flex;flex-direction:column}
@@ -5191,7 +5192,7 @@ window.HOME_ROW2 = true;
    שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
    הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
 (() => {
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תמונות וקבצים': 'Фото и файлы', 'קובץ אקסל': 'Файл Excel', 'שמור / שתף': 'Сохранить / поделиться', 'נשמר': 'Сохранено', 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תמונות וקבצים': 'Фото и файлы', 'קובץ אקסל': 'Файл Excel', 'שמור / שתף': 'Сохранить / поделиться', 'נשמר': 'Сохранено', 'נווט לנקודה ב-Waze': 'Навигация к точке в Waze', 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
   const LS = 'mt_tasks_cache';
   let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
   let busy = false, pend = null;
@@ -5314,7 +5315,7 @@ window.HOME_ROW2 = true;
       const used = usedHere(), list = tasks.filter(t => !used.has(t.id));
       const anchor = document.getElementById('hotmt-btn');
       if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
-      const sig = list.map(t => t.id + ':' + nPh(t) + ':' + (needAcc(t) ? (accBusy.has(t.id) ? 'b' : 'n') : 'a')).join(',') + '|' + pend;
+      const sig = list.map(t => t.id + ':' + nPh(t) + ':' + (t.lat || '') + ':' + (needAcc(t) ? (accBusy.has(t.id) ? 'b' : 'n') : 'a')).join(',') + '|' + pend;
       if (old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
       if (old) old.remove();
       const box = document.createElement('div'); box.id = 'mt-tasks'; box.dataset.sig = sig;
@@ -5333,6 +5334,8 @@ window.HOME_ROW2 = true;
         } else { go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←'; b.append(tx, go); b.onclick = () => openTask(t); }
         box.appendChild(b);
         if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📎 ' + tr('תמונות וקבצים') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
+        // 21.12: המנהל שלח מיקום מדויק – ניווט ישר לנקודה
+        if (t.lat != null && t.lng != null) { const nv = document.createElement('a'); nv.className = 'mtt-ph mtt-nav'; nv.target = '_blank'; nv.rel = 'noopener'; nv.href = 'https://waze.com/ul?navigate=yes&ll=' + t.lat + ',' + t.lng; nv.textContent = '🧭 ' + tr('נווט לנקודה ב-Waze'); box.appendChild(nv); }
       });
       anchor.parentNode.insertBefore(box, anchor.nextSibling);
     } catch (e) {}
