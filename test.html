@@ -5175,6 +5175,7 @@ window.HOME_ROW2 = true;
 #mt-phv .mtv-l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;align-items:center}
 #mt-phv .mtv-l img{max-width:100%;border-radius:10px;background:#222;cursor:zoom-in}
 .mtv-sv{border:0;border-radius:12px;padding:11px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;min-height:44px}
+.mtv-doc{background:#fff7ed;border-radius:14px;padding:14px;gap:10px!important}.mtv-dh{color:#9a3412;font-weight:900;font-size:18px;text-align:center}.mtv-op{display:block;text-align:center;text-decoration:none;background:#0f4c81}
 .mtv-l .mtv-it{display:flex;flex-direction:column;gap:6px;align-items:stretch;width:100%;max-width:640px}
 .mtv-z{position:fixed;inset:0;z-index:100003;background:#000;display:flex;flex-direction:column}
 .mtv-z .mtv-h{display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px}
@@ -5190,7 +5191,7 @@ window.HOME_ROW2 = true;
    שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
    הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
 (() => {
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תמונות וקבצים': 'Фото и файлы', 'קובץ אקסל': 'Файл Excel', 'שמור / שתף': 'Сохранить / поделиться', 'נשמר': 'Сохранено', 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
   const LS = 'mt_tasks_cache';
   let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
   let busy = false, pend = null;
@@ -5246,7 +5247,7 @@ window.HOME_ROW2 = true;
       }
       const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 30000);
-      toast(tr('התמונה נשמרה'));
+      toast(tr('נשמר'));
     } catch (e) { toast(tr('השמירה נכשלה – נסה שוב')); }
   }
   const svBtn = (url, name) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mtv-sv'; b.textContent = '⬇️ ' + tr('שמור לגלריה'); b.onclick = ev => { ev.stopPropagation(); saveImg(url, name); }; return b; };
@@ -5255,7 +5256,7 @@ window.HOME_ROW2 = true;
     if (!nPh(t) || document.getElementById('mt-phv')) return;
     const ov = document.createElement('div'); ov.id = 'mt-phv'; ov.dir = 'rtl';
     const hd = document.createElement('div'); hd.className = 'mtv-h';
-    const ttl = document.createElement('span'); ttl.textContent = '📷 ' + tr('תמונות התקלה') + (t.ticket ? ' · ' + t.ticket : '');
+    const ttl = document.createElement('span'); ttl.textContent = '📎 ' + tr('תמונות וקבצים') + (t.ticket ? ' · ' + t.ticket : '');
     hd.append(ttl, xBtn());
     const ls = document.createElement('div'); ls.className = 'mtv-l'; ls.textContent = '⏳';
     ls.style.color = '#fff';
@@ -5267,6 +5268,17 @@ window.HOME_ROW2 = true;
       const js = await r.json(); ls.textContent = '';
       js.forEach((x, k) => {
         const u = x.signedURL || x.signedUrl; if (!u) return;
+        // 21.12: קובץ PDF / אקסל שהמנהל צירף – כרטיס עם "פתח" ו"שמור / שתף"
+        const ext = (String(x.path || t.photos[k] || '').split('.').pop() || '').toLowerCase();
+        if (/^(pdf|xlsx|xls|csv)$/.test(ext)) {
+          const url = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u, isPdf = ext === 'pdf';
+          const dn = 'תקלה ' + String(t.ticket || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.' + ext;
+          const it = document.createElement('div'); it.className = 'mtv-it mtv-doc';
+          const hd2 = document.createElement('div'); hd2.className = 'mtv-dh'; hd2.textContent = (isPdf ? '📄 PDF' : '📊 ' + tr('קובץ אקסל')) + ' ' + (k + 1);
+          const op = document.createElement('a'); op.className = 'mtv-sv mtv-op'; op.href = url; op.target = '_blank'; op.rel = 'noopener'; op.textContent = '👁 ' + tr('פתח');
+          const sv = svBtn(url, dn); sv.textContent = '⬇️ ' + tr('שמור / שתף');
+          it.append(hd2, op, sv); ls.appendChild(it); return;
+        }
         const fname = 'תקלה ' + String(t.ticket || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.jpg';
         const im = document.createElement('img'); im.alt = ''; im.src = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u;
         im.onclick = () => {
@@ -5286,7 +5298,7 @@ window.HOME_ROW2 = true;
       const old = document.getElementById('mt-phfab');
       const t = typeof i === 'number' && i >= 0 && S && S.mtTask ? tasks.find(x => x.id === S.mtTask) : null;
       if (!nPh(t) || document.getElementById('fa-login')) { if (old) old.remove(); return; }
-      const txt = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')';
+      const txt = '📎 ' + tr('תמונות וקבצים') + ' (' + nPh(t) + ')';
       if (old && old.dataset.id === t.id) return;
       if (old) old.remove();
       const b = document.createElement('button'); b.type = 'button'; b.id = 'mt-phfab'; b.dataset.id = t.id; b.textContent = txt;
@@ -5320,7 +5332,7 @@ window.HOME_ROW2 = true;
           b.classList.add('mtt-acc'); go.textContent = accBusy.has(t.id) ? '⏳' : '✋ ' + tr('קיבלתי'); b.append(tx, go); b.onclick = () => accept(t);
         } else { go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←'; b.append(tx, go); b.onclick = () => openTask(t); }
         box.appendChild(b);
-        if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
+        if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📎 ' + tr('תמונות וקבצים') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
       });
       anchor.parentNode.insertBefore(box, anchor.nextSibling);
     } catch (e) {}
