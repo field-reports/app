@@ -2906,7 +2906,26 @@ async function _saveWorkRecord(out, ph) {
 
     const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
 
-    let supResponse = await postReport(detailsPayload);
+    let supResponse = await postReport(detailsPayload), incomplete = false, already = false;
+    if (supResponse.status === 409) {
+      already = true;
+      /* 21.12 תיקון: הדיווח כבר בשרת (שליחה קודמת עברה אבל לא כל התמונות עלו, או שהתשובה לא הגיעה).
+         במקום לשלוח שוב ולקבל "המספר כבר קיים" בלי סוף – משלימים את הדיווח הקיים (תמונות ופרטים), כמו בשליחה האוטומטית. */
+      let done = 0;
+      try {
+        const q = await sbFetch(`${SUPABASE_BASE_URL}/rest/v1/rpc/contractor_complete_report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_report_id: id, p_photos: extraPayload.photos, p_details: JSON.stringify(detailsPayload.details) }) });
+        if (q.ok) done = +(await q.json()) || 0;
+      } catch (e) {}
+      if (!done) {
+        try {
+          const q = await sbFetch(SUPABASE_URL + '?report_id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify({ photos: extraPayload.photos, details: detailsPayload.details }) });
+          if (q.ok) { const rows = await q.json().catch(() => []); done = Array.isArray(rows) ? rows.length : 0; }
+        } catch (e) {}
+      }
+      // גם אם ההשלמה לא עברה – הדיווח עצמו כבר בשרת, ולא שולחים אותו שוב כחדש
+      supResponse = { ok: true, status: 200, text: async () => '' };
+      if (!done) { incomplete = true; console.warn('הדיווח כבר בשרת; השלמת תמונות/פרטים לא עברה – יישלח שוב אוטומטית'); }
+    }
     if (!supResponse.ok) {
       console.warn('שליחה מלאה נכשלה, מנסה בלי פרטי העבודה:', await supResponse.text());
       supResponse = await postReport(extraPayload);
@@ -2917,9 +2936,9 @@ async function _saveWorkRecord(out, ph) {
     }
 
     if (supResponse.ok) {
-      sent = uploadedPhotos.length >= photoCount;
+      sent = uploadedPhotos.length >= photoCount && !incomplete;
       console.log('דיווח ותמונות נשלחו בהצלחה ל-Supabase!');
-      if (!(prev && prev.sent)) notifyAdmins('new_report');
+      if (!(prev && prev.sent) && !already) notifyAdmins('new_report');
     } else {
       console.error('שגיאה בשליחה ל-Supabase:', await supResponse.text());
     }
