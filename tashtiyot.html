@@ -152,8 +152,8 @@ const ICD='<svg viewBox="0 0 64 64" width="40" height="40" style="flex:none"><ci
 function go(s){S.step=s;draw();window.scrollTo(0,0)}
 function back(s){S.backs++;go(s)}
 function prog(){const i=STEPS.indexOf(S.step);$('prog').innerHTML=i<0?'':STEPS.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}
-const drumList=()=>S.drums.map((d,k)=>`<div class="item">${ICD}<span>תוף ${esc(d.drum)} – ${d.len} מטר</span><button data-del="${k}">הסר</button></div>`).join('');
-const totalLen=()=>S.drums.reduce((a,d)=>a+d.len,0);
+const drumList=()=>S.drums.map((d,k)=>`<div class="item">${ICD}<span>תוף ${esc(d.drum)}</span><button data-del="${k}">הסר</button></div>`).join('');
+const totalLen=()=>{const n=live().flatMap(g=>[g.a,g.b]).filter(v=>v!=='').map(Number);return n.length>1?Math.max(...n)-Math.min(...n):0};
 
 const V={
 home:()=>`
@@ -178,21 +178,19 @@ info:()=>`
 cable:()=>`
  <button class="back" data-b="info">→ חזרה</button>
  <h1>תוף וכבל</h1>
- ${S.drums.length?`<div style="margin-bottom:6px">${drumList()}</div><p class="sub" style="margin:4px 0 10px">סה״כ ${totalLen()} מטר. אפשר להוסיף עוד תוף:</p>`:''}
+ ${S.drums.length?`<div style="margin-bottom:6px">${drumList()}</div><p class="sub" style="margin:4px 0 10px">אפשר להוסיף עוד תוף:</p>`:''}
  <label for="cab">מספר כבל</label>
  <input class="f" id="cab" value="${esc(R().hdr.cable)}" inputmode="numeric" placeholder="מספר הכבל" autocomplete="off" dir="ltr" style="text-align:right">
  <label for="drum">מספר תוף</label>
  <input class="f" id="drum" value="${esc(S.drum)}" inputmode="text" placeholder="המספר שעל התוף" autocomplete="off" dir="ltr" style="text-align:right">
- <label for="q">אורך כבל שהושחל</label>
- <div class="qty"><input id="q" inputmode="numeric" value="${S.len}" aria-label="אורך כבל במטרים"><div class="u">מטר</div>
- <div class="pm"><button data-d="-10">10-</button><button data-d="-1">1-</button><button class="p" data-d="1">1+</button><button class="p" data-d="10">10+</button></div></div>
- <button class="ghost" id="addDrum" style="margin-top:16px">+ שמור והוסף תוף נוסף</button>
+ <p class="hint" style="text-align:right">את אורך הכבל לא צריך להקליד – האפליקציה מחשבת אותו לבד מהמספרים שעל הכבל בגובים.</p>
+ <button class="ghost" id="addDrum" style="margin-top:16px">+ הוסף תוף נוסף</button>
  <button class="big" id="okCable" style="margin-top:12px">המשך ←</button>`,
 route:()=>{const g=R().govs,L=live(),done=L.filter(filled).length;return`
  <button class="back" data-b="cable">→ חזרה</button>
  <h1>מידות בגובים</h1>
  <p class="sub">כבל ${esc(R().hdr.cable)} · המסלול מהמתכנן. מקלידים את המספרים שעל הכבל בכל גוב.</p>
- <div class="gstick"><b id="gcount">${done}</b> מתוך <span id="gtot">${L.length}</span> גובים מולאו<div class="gbar"><i id="gbar" style="width:${L.length?Math.round(done/L.length*100):0}%"></i></div></div>
+ <div class="gstick"><b id="gcount">${done}</b> מתוך <span id="gtot">${L.length}</span> גובים מולאו · אורך לאחר השחלה: <b id="glen" style="font-size:18px">${totalLen()}</b> מ׳<div class="gbar"><i id="gbar" style="width:${L.length?Math.round(done/L.length*100):0}%"></i></div></div>
  <p class="hint" style="text-align:right;margin:0 0 10px">הסקיצה התארכה? ״+ הוסף גוב כאן״ · התקצרה? ״לא בוצע״ על הגוב</p>
  <div class="glist">${g.map((v,k)=>`${k?`<div class="gspan${v.skip?' sk':''}"><span>↓</span><label for="d_${k}">מרחק</label><input class="f" id="d_${k}" inputmode="numeric" value="${esc(v.d)}" ${v.skip?'disabled':''}><span>מ׳</span></div>`:''}
   <div class="grow${v.skip?' skip':filled(v)?' ok':''}${v.added?' added':''}" id="row_${k}">
@@ -319,7 +317,7 @@ const locRow=i=>S.locs[i]?`<b><span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}
 function waText(){
  const L=live(),e=i=>{const l=S.locs[i];return `קצה ${i?'ב':'א'}: גוב ${endGov(i)}`+(l?` – ${l.lat}, ${l.lng}\nhttps://www.google.com/maps?q=${l.lat},${l.lng}`:'')};
  return [`*דיווח השחלת כבל*`,`תאריך: ${heDate(S.date)}`,`טכנאי: ${S.tech} · צוות: ${S.team}`,`פרויקט: ${S.project}`+(S.addr?` · ${S.addr}`:''),
-  `מספר כבל: ${R().hdr.cable}`,`תופים: ${S.drums.map(d=>d.drum+' ('+d.len+' מ׳)').join(', ')}`,
+  `מספר כבל: ${R().hdr.cable}`,`תופים: ${S.drums.map(d=>d.drum).join(', ')}`,
   `אורך כללי (מתכנן): ${R().hdr.total} מ׳`,`אורך כללי לאחר השחלה: ${totalLen()} מ׳`,`אורך תוואי: ${routeLen()} מ׳`,
   `גובים עם מידות: ${L.length-missing()} מתוך ${L.length}`+(R().govs.some(g=>g.skip)?` · לא בוצעו: ${R().govs.filter(g=>g.skip).length}`:'')+(R().govs.some(g=>g.added)?` · נוספו בשטח: ${R().govs.filter(g=>g.added).length}`:''),
   e(0),e(1)].join('\n');
@@ -343,10 +341,8 @@ function keep(f){const y=window.scrollY;f();window.scrollTo(0,y)}
 function bad(id){$(id).style.borderColor='#c62828';$(id).focus()}
 function takeDrum(){
  const d=$('drum').value.trim();S.drum=d;
- if(!d&&!S.len)return true;
- if(!d){bad('drum');return false}
- if(S.len<=0){$('q').parentElement.style.borderColor='#c62828';return false}
- S.drums.push({drum:d,len:S.len});S.drum='';S.len=0;return true;
+ if(!d)return true;
+ S.drums.push({drum:d});S.drum='';return true;
 }
 
 document.addEventListener('click',e=>{
@@ -378,7 +374,7 @@ document.addEventListener('click',e=>{
   case'sample':R().govs.forEach(v=>{const p=PLAN.find(x=>x[0]===v.n);if(p&&!v.added){v.a=String(p[2]);v.b=String(p[3])}});keep(draw);break;
   case'okSheet':go('photos');break;
   case'okPhotos':go('sum');break;
-  case'send':LOG.push({team:S.team,vl:(S.vidLen.open??'?')+'/'+(S.vidLen.close??'?'),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>`${d.drum}: ${d.len} מ׳`).join(' · '),at:new Date().toLocaleString('he-IL')});saveLog();go('done');break;
+  case'send':LOG.push({team:S.team,vl:(S.vidLen.open??'?')+'/'+(S.vidLen.close??'?'),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>d.drum).join(' · ')+' · '+totalLen()+' מ׳',at:new Date().toLocaleString('he-IL')});saveLog();go('done');break;
   case'again':Object.assign(S,blank());resetFiles();go('info');break;
   case'wa':shareWA(t);break;
   case'copy':{const txt=LOG.map(l=>`${l.tech}\t${l.sec} שניות\t${l.backs} חזרות\t${l.project}\t${l.items}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>t.textContent='הועתק ✓',()=>t.textContent='לא הצליח להעתיק');break}
@@ -389,7 +385,7 @@ document.addEventListener('input',e=>{
  const gm=/^([abdn])_(\d+)$/.exec(e.target.id);
  if(gm){const v=e.target.value.replace(/\D/g,''),k=+gm[2],g=R().govs;e.target.value=v;g[k][gm[1]]=v;e.target.style.borderColor='';
   $('row_'+k).classList.toggle('ok',filled(g[k]));
-  const L=live(),d=L.filter(filled).length;$('gcount').textContent=d;$('gbar').style.width=(L.length?Math.round(d/L.length*100):0)+'%';return}
+  const L=live(),d=L.filter(filled).length;$('gcount').textContent=d;$('glen').textContent=totalLen();$('gbar').style.width=(L.length?Math.round(d/L.length*100):0)+'%';return}
  if(e.target.id==='q'){const v=parseInt(e.target.value.replace(/\D/g,''))||0;if(v<S.len)S.fixes++;S.len=v}
 });
 document.addEventListener('change',e=>{
@@ -401,7 +397,7 @@ document.addEventListener('change',e=>{
   v.onloadedmetadata=()=>{if(v.duration>15.5){URL.revokeObjectURL(url);S.vids[k]='';S.vidErr[k]='הסרטון ארוך מ־15 שניות ולא נשמר. צלם שוב, קצר יותר.'}else{FILES.vids[k]=f;S.vids[k]=url;S.vidLen[k]=Math.round(v.duration);S.vidErr[k]=''}draw()};
   v.onerror=()=>{FILES.vids[k]=f;S.vids[k]=url;S.vidErr[k]='';draw()};v.src=url}
 });
-document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='q')$('okCable').click();const m=/^([abdn])_(\d+)$/.exec(id);if(m){e.preventDefault();const k=+m[2];let nx=m[1]==='d'||m[1]==='n'?'a_'+k:m[1]==='a'?'b_'+k:null;if(!nx){let j=k+1;while(R().govs[j]?.skip)j++;nx=R().govs[j]?.added&&!R().govs[j].n?'n_'+j:'a_'+j}($(nx)||$('toSheet')).focus()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='drum')$('okCable').click();const m=/^([abdn])_(\d+)$/.exec(id);if(m){e.preventDefault();const k=+m[2];let nx=m[1]==='d'||m[1]==='n'?'a_'+k:m[1]==='a'?'b_'+k:null;if(!nx){let j=k+1;while(R().govs[j]?.skip)j++;nx=R().govs[j]?.added&&!R().govs[j].n?'n_'+j:'a_'+j}($(nx)||$('toSheet')).focus()}});
 
 const h=window.claude?.hot;
 h?.snapshot(()=>({...S,photos:[],shafts:[],vids:{open:'',close:''},sheet:''}));
