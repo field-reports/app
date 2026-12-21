@@ -1201,6 +1201,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 .msg-box{background:var(--card,#fff);color:var(--tx,#0f172a);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:right}
 .msg-h{font-size:18px;font-weight:800;margin-bottom:10px}
 .msg-b{white-space:pre-wrap;line-height:1.6;margin-bottom:16px;font-size:15px}
+.msg-list{max-height:58vh;overflow:auto;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}.msg-it{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:10px 12px}.msg-it b{display:block;margin-bottom:4px}.msg-it .msg-b{margin:0;font-size:14px}
 .msg-box .btn{width:100%}
 /* עבודות שמורות בשורות צרות (14.12) */
 .work-list{gap:0 !important;background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--ring),var(--shadow)}
@@ -1279,7 +1280,8 @@ function normDT(x) {
 function ltrSpan(x) { return h('span', { dir: 'ltr', style: 'unicode-bidi:isolate;display:inline-block' }, normDT(x)); }
 const S = { date: new Date().toLocaleDateString('sv-SE') };
 let i = -1; 
-let saved = null; 
+let saved = null; let pendRidP = null;   // 21.12: מספר דיווח שנשמר מראש לדיווח חדש – כדי שיופיע ב-PDF כבר לפני השמירה
+
 let editingId = null; 
 let viewingWork = null; 
 let draft = null; 
@@ -2858,7 +2860,10 @@ function rawOf(st) {
 }
 async function _saveWorkRecord(out, ph) {
   const nowStr = fdt(new Date());
-  const id = editingId || (saved && saved.id) || await freeReportId();
+  let id = editingId || (saved && saved.id);
+  if (!id && pendRidP) { try { id = await pendRidP; } catch (e) {} }
+  if (!id || typeof id !== 'string') id = await freeReportId();
+  pendRidP = null;
   editingId = id;   // המזהה נקבע מיד – שמירה חוזרת לא תיצור דיווח נוסף
   const existingIdx = savedWorks.findIndex(w => w.id === id);
   const createdAt = existingIdx >= 0 ? savedWorks[existingIdx].createdAt : nowStr;
@@ -2906,7 +2911,26 @@ async function _saveWorkRecord(out, ph) {
 
     const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
 
-    let supResponse = await postReport(detailsPayload);
+    let supResponse = await postReport(detailsPayload), incomplete = false, already = false;
+    if (supResponse.status === 409) {
+      already = true;
+      /* 21.12 תיקון: הדיווח כבר בשרת (שליחה קודמת עברה אבל לא כל התמונות עלו, או שהתשובה לא הגיעה).
+         במקום לשלוח שוב ולקבל "המספר כבר קיים" בלי סוף – משלימים את הדיווח הקיים (תמונות ופרטים), כמו בשליחה האוטומטית. */
+      let done = 0;
+      try {
+        const q = await sbFetch(`${SUPABASE_BASE_URL}/rest/v1/rpc/contractor_complete_report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_report_id: id, p_photos: extraPayload.photos, p_details: JSON.stringify(detailsPayload.details) }) });
+        if (q.ok) done = +(await q.json()) || 0;
+      } catch (e) {}
+      if (!done) {
+        try {
+          const q = await sbFetch(SUPABASE_URL + '?report_id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify({ photos: extraPayload.photos, details: detailsPayload.details }) });
+          if (q.ok) { const rows = await q.json().catch(() => []); done = Array.isArray(rows) ? rows.length : 0; }
+        } catch (e) {}
+      }
+      // גם אם ההשלמה לא עברה – הדיווח עצמו כבר בשרת, ולא שולחים אותו שוב כחדש
+      supResponse = { ok: true, status: 200, text: async () => '' };
+      if (!done) { incomplete = true; console.warn('הדיווח כבר בשרת; השלמת תמונות/פרטים לא עברה – יישלח שוב אוטומטית'); }
+    }
     if (!supResponse.ok) {
       console.warn('שליחה מלאה נכשלה, מנסה בלי פרטי העבודה:', await supResponse.text());
       supResponse = await postReport(extraPayload);
@@ -2917,9 +2941,9 @@ async function _saveWorkRecord(out, ph) {
     }
 
     if (supResponse.ok) {
-      sent = uploadedPhotos.length >= photoCount;
+      sent = uploadedPhotos.length >= photoCount && !incomplete;
       console.log('דיווח ותמונות נשלחו בהצלחה ל-Supabase!');
-      if (!(prev && prev.sent)) notifyAdmins('new_report');
+      if (!(prev && prev.sent) && !already) notifyAdmins('new_report');
     } else {
       console.error('שגיאה בשליחה ל-Supabase:', await supResponse.text());
     }
@@ -3084,6 +3108,7 @@ function summary() {
     catch (e) { if (e && e.name === 'AbortError') return; window.open('https://wa.me/?text=' + encodeURIComponent(txt()), '_blank'); }
   };
 
+  if (!editingId && !saved && !pendRidP) { pendRidP = freeReportId(); pendRidP.catch(() => { pendRidP = null; }); }
   const PS = pdfSet(out, ph, 'report-' + (S.date || ''), () => LAST_GPS, S._phm, () => editingId || (saved && saved.id));
 
   return [
@@ -3193,6 +3218,13 @@ function accountRow() {
   );
 }
 
+/* 21.12 סבב ניקוי: גיבוי עבודות, שחזור מגיבוי והחלפת משתמש – בתפריט קטן "⋯ עוד" (הדיווחים נשלחים לשרת לבד) */
+function moreRow() {
+  const d = document.createElement('details'); d.className = 'more-row';
+  const sm = document.createElement('summary'); sm.textContent = '⋯ ' + (typeof I18N !== 'undefined' && I18N.t ? I18N.t('עוד') : 'עוד');
+  d.appendChild(sm); d.appendChild(backupRow()); d.appendChild(accountRow());
+  return d;
+}
 function backupRow() {
   const persist = async () => {
     await idb('put', 'saved_works', savedWorks);
@@ -3283,7 +3315,7 @@ function savedWorkDetail(w) {
     Object.keys(S).forEach(k => delete S[k]);
     Object.assign(S, copy);
     editingId = null;
-    saved = null;
+    saved = null; pendRidP = null;
     viewingWork = null;
     i = 0;
     errs = [];
@@ -3524,16 +3556,18 @@ async function checkMsgs() {
     const rr = await fetch(SB_URL + '/rest/v1/announcement_reads?select=announcement_id&user_id=eq.' + encodeURIComponent(sub), { headers: H });
     const done = new Set(rr.ok ? (await rr.json()).map(x => x.announcement_id) : []);
     const loc = jget('msg_read', []);
-    const a = anns.find(x => !done.has(x.id) && loc.indexOf(x.id) < 0);
-    if (!a) return;
+    // 21.12: כמה הודעות שלא נקראו (למשל כמה שיבוצים/סידורים) – קופצות יחד בחלון אחד, ו"קראתי" אחד מסמן את כולן
+    const unread = anns.filter(x => !done.has(x.id) && loc.indexOf(x.id) < 0);
+    if (!unread.length) return;
+    const a = unread[0], many = unread.length > 1;
     const ov = h('div', { id: 'msg-pop', cls: 'msg-ov', dir: 'rtl' },
-      h('div', { cls: 'msg-box', role: 'dialog' },
-        h('div', { cls: 'msg-h' }, '📣 ' + (a.title || 'הודעה מהמנהל')),
-        h('div', { cls: 'msg-b' }, a.body),
+      h('div', { cls: 'msg-box' + (many ? ' msg-many' : ''), role: 'dialog' },
+        many ? h('div', { cls: 'msg-h' }, '📣 ' + unread.length + ' ' + (typeof I18N !== 'undefined' && I18N.t ? I18N.t('הודעות חדשות') : 'הודעות חדשות')) : h('div', { cls: 'msg-h' }, '📣 ' + (a.title || 'הודעה מהמנהל')),
+        many ? h('div', { cls: 'msg-list' }, ...unread.map(x => h('div', { cls: 'msg-it' }, h('b', {}, x.title || 'הודעה מהמנהל'), h('div', { cls: 'msg-b' }, x.body || '')))) : h('div', { cls: 'msg-b' }, a.body),
         h('button', { type: 'button', cls: 'btn', id: 'msg-ok', onclick: async () => {
-          loc.push(a.id); jset('msg_read', loc.slice(-100));
+          unread.forEach(x => loc.push(x.id)); jset('msg_read', loc.slice(-100));
           ov.remove();
-          try { const t2 = await authToken(); await fetch(SB_URL + '/rest/v1/announcement_reads', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t2, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ announcement_id: a.id }) }); } catch (e) {}
+          try { const t2 = await authToken(); await fetch(SB_URL + '/rest/v1/announcement_reads', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t2, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(unread.map(x => ({ announcement_id: x.id }))) }); } catch (e) {}
           setTimeout(checkMsgs, 400);
         } }, 'קראתי')));
     document.body.appendChild(ov);
@@ -3653,8 +3687,7 @@ const draw = (preserveFocus = false) => {
       ),
       pushRow(),
       ...savedWorksSection(),
-      backupRow(),
-      accountRow(),
+      moreRow(),   // 21.12 סבב ניקוי: גיבוי, שחזור והחלפת משתמש בתוך "⋯ עוד"
       h('div', { cls: 'sub-muted', style: 'text-align:center;margin:12px 0 4px;font-size:12px;opacity:.7' }, 'גרסה ' + lrm(APP_VER))
     ];
   } else if (i >= st.length) {
@@ -3954,7 +3987,7 @@ setTimeout(flushShared, 5000); setInterval(flushShared, 120000);
 addEventListener('online', () => setTimeout(flushShared, 2000));
 function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
   base = waName(out, base);
-  const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title, { phm: phm || {}, gps: gpsFn }) }));
+  const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title, { phm: phm || {}, gps: gpsFn, rid: () => (ridFn && ridFn()) || pendRidP }) }));
   docs.forEach(d => d.p.catch(() => {}));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // וואטסאפ באנדרואיד לפעמים מתעלם מהטקסט כשמשתפים קבצים – לכן ההודעה גם מועתקת ללוח
@@ -4193,7 +4226,7 @@ function newRep() {
   S.date = new Date().toLocaleDateString('sv-SE');
   const sessCn = (getSess() || {}).contractor;
   if (sessCn) S.contractor = sessCn;   // מילוי אוטומטי של שם הקבלן לפי המשתמש המחובר
-  saved = null;
+  saved = null; pendRidP = null;
   editingId = null;
   viewingWork = null;
   hd = 0;
@@ -4208,7 +4241,7 @@ function resume() {
   Object.assign(S, draft.S);
   i = draft.i;
   hd = 0;
-  saved = null;
+  saved = null; pendRidP = null;
   editingId = null;
   viewingWork = null;
   errs = [];
@@ -4726,7 +4759,9 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
     x.fillStyle = '#fff'; x.font = 'bold 44px ' + FONT;
     h1.forEach((t, k) => x.fillText(t, W - M - 36, y + 96 + k * 54));
     x.fillStyle = 'rgba(255,255,255,0.9)'; x.font = '24px ' + FONT;
-    x.fillText('הופק בתאריך: ' + made, W - M - 36, y + bh - 26);
+    // 21.12: מספר הדיווח בכותרת – כדי למצוא באתר דיווח לפי ה-PDF
+    let rid = ''; try { rid = st && st.rid ? await st.rid() : ''; } catch (e) {} rid = typeof rid === 'string' ? rid : '';
+    x.fillText('הופק בתאריך: ' + made + (rid ? '   •   דיווח מס׳ ' + lrm(rid) : ''), W - M - 36, y + bh - 26);
     y += bh + 30;
 
     table(gen);
@@ -5150,6 +5185,8 @@ window.HOME_ROW2 = true;
 #mt-phv .mtv-l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;align-items:center}
 #mt-phv .mtv-l img{max-width:100%;border-radius:10px;background:#222;cursor:zoom-in}
 .mtv-sv{border:0;border-radius:12px;padding:11px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:900;font-size:15px;cursor:pointer;min-height:44px}
+.mtt-nav{text-align:center;text-decoration:none;box-sizing:border-box;border-style:solid!important;border-color:#7dd3fc!important;background:#e0f2fe!important;color:#075985!important}
+.mtv-doc{background:#fff7ed;border-radius:14px;padding:14px;gap:10px!important}.mtv-dh{color:#9a3412;font-weight:900;font-size:18px;text-align:center}.mtv-op{display:block;text-align:center;text-decoration:none;background:#0f4c81}
 .mtv-l .mtv-it{display:flex;flex-direction:column;gap:6px;align-items:stretch;width:100%;max-width:640px}
 .mtv-z{position:fixed;inset:0;z-index:100003;background:#000;display:flex;flex-direction:column}
 .mtv-z .mtv-h{display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px}
@@ -5165,7 +5202,7 @@ window.HOME_ROW2 = true;
    שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
    הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
 (() => {
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תמונות וקבצים': 'Фото и файлы', 'קובץ אקסל': 'Файл Excel', 'שמור / שתף': 'Сохранить / поделиться', 'נשמר': 'Сохранено', 'נווט לנקודה ב-Waze': 'Навигация к точке в Waze', 'הודעות חדשות': 'новых сообщений', 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
   const LS = 'mt_tasks_cache';
   let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
   let busy = false, pend = null;
@@ -5221,7 +5258,7 @@ window.HOME_ROW2 = true;
       }
       const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 30000);
-      toast(tr('התמונה נשמרה'));
+      toast(tr('נשמר'));
     } catch (e) { toast(tr('השמירה נכשלה – נסה שוב')); }
   }
   const svBtn = (url, name) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mtv-sv'; b.textContent = '⬇️ ' + tr('שמור לגלריה'); b.onclick = ev => { ev.stopPropagation(); saveImg(url, name); }; return b; };
@@ -5230,7 +5267,7 @@ window.HOME_ROW2 = true;
     if (!nPh(t) || document.getElementById('mt-phv')) return;
     const ov = document.createElement('div'); ov.id = 'mt-phv'; ov.dir = 'rtl';
     const hd = document.createElement('div'); hd.className = 'mtv-h';
-    const ttl = document.createElement('span'); ttl.textContent = '📷 ' + tr('תמונות התקלה') + (t.ticket ? ' · ' + t.ticket : '');
+    const ttl = document.createElement('span'); ttl.textContent = '📎 ' + tr('תמונות וקבצים') + (t.ticket ? ' · ' + t.ticket : '');
     hd.append(ttl, xBtn());
     const ls = document.createElement('div'); ls.className = 'mtv-l'; ls.textContent = '⏳';
     ls.style.color = '#fff';
@@ -5242,6 +5279,17 @@ window.HOME_ROW2 = true;
       const js = await r.json(); ls.textContent = '';
       js.forEach((x, k) => {
         const u = x.signedURL || x.signedUrl; if (!u) return;
+        // 21.12: קובץ PDF / אקסל שהמנהל צירף – כרטיס עם "פתח" ו"שמור / שתף"
+        const ext = (String(x.path || t.photos[k] || '').split('.').pop() || '').toLowerCase();
+        if (/^(pdf|xlsx|xls|csv)$/.test(ext)) {
+          const url = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u, isPdf = ext === 'pdf';
+          const dn = 'תקלה ' + String(t.ticket || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.' + ext;
+          const it = document.createElement('div'); it.className = 'mtv-it mtv-doc';
+          const hd2 = document.createElement('div'); hd2.className = 'mtv-dh'; hd2.textContent = (isPdf ? '📄 PDF' : '📊 ' + tr('קובץ אקסל')) + ' ' + (k + 1);
+          const op = document.createElement('a'); op.className = 'mtv-sv mtv-op'; op.href = url; op.target = '_blank'; op.rel = 'noopener'; op.textContent = '👁 ' + tr('פתח');
+          const sv = svBtn(url, dn); sv.textContent = '⬇️ ' + tr('שמור / שתף');
+          it.append(hd2, op, sv); ls.appendChild(it); return;
+        }
         const fname = 'תקלה ' + String(t.ticket || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.jpg';
         const im = document.createElement('img'); im.alt = ''; im.src = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u;
         im.onclick = () => {
@@ -5261,7 +5309,7 @@ window.HOME_ROW2 = true;
       const old = document.getElementById('mt-phfab');
       const t = typeof i === 'number' && i >= 0 && S && S.mtTask ? tasks.find(x => x.id === S.mtTask) : null;
       if (!nPh(t) || document.getElementById('fa-login')) { if (old) old.remove(); return; }
-      const txt = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')';
+      const txt = '📎 ' + tr('תמונות וקבצים') + ' (' + nPh(t) + ')';
       if (old && old.dataset.id === t.id) return;
       if (old) old.remove();
       const b = document.createElement('button'); b.type = 'button'; b.id = 'mt-phfab'; b.dataset.id = t.id; b.textContent = txt;
@@ -5277,7 +5325,7 @@ window.HOME_ROW2 = true;
       const used = usedHere(), list = tasks.filter(t => !used.has(t.id));
       const anchor = document.getElementById('hotmt-btn');
       if (!home || !anchor || !list.length) { if (old) old.remove(); return; }
-      const sig = list.map(t => t.id + ':' + nPh(t) + ':' + (needAcc(t) ? (accBusy.has(t.id) ? 'b' : 'n') : 'a')).join(',') + '|' + pend;
+      const sig = list.map(t => t.id + ':' + nPh(t) + ':' + (t.lat || '') + ':' + (needAcc(t) ? (accBusy.has(t.id) ? 'b' : 'n') : 'a')).join(',') + '|' + pend;
       if (old && old.dataset.sig === sig && old.previousElementSibling === anchor) return;
       if (old) old.remove();
       const box = document.createElement('div'); box.id = 'mt-tasks'; box.dataset.sig = sig;
@@ -5295,7 +5343,9 @@ window.HOME_ROW2 = true;
           b.classList.add('mtt-acc'); go.textContent = accBusy.has(t.id) ? '⏳' : '✋ ' + tr('קיבלתי'); b.append(tx, go); b.onclick = () => accept(t);
         } else { go.textContent = pend === t.id ? 'הטיוטה תוחלף · לחץ שוב' : 'פתח ←'; b.append(tx, go); b.onclick = () => openTask(t); }
         box.appendChild(b);
-        if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📷 ' + tr('תמונות התקלה') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
+        if (nPh(t)) { const pb = document.createElement('button'); pb.type = 'button'; pb.className = 'mtt-ph'; pb.textContent = '📎 ' + tr('תמונות וקבצים') + ' (' + nPh(t) + ')'; pb.onclick = () => showPhotos(t); box.appendChild(pb); }
+        // 21.12: המנהל שלח מיקום מדויק – ניווט ישר לנקודה
+        if (t.lat != null && t.lng != null) { const nv = document.createElement('a'); nv.className = 'mtt-ph mtt-nav'; nv.target = '_blank'; nv.rel = 'noopener'; nv.href = 'https://waze.com/ul?navigate=yes&ll=' + t.lat + ',' + t.lng; nv.textContent = '🧭 ' + tr('נווט לנקודה ב-Waze'); box.appendChild(nv); }
       });
       anchor.parentNode.insertBefore(box, anchor.nextSibling);
     } catch (e) {}
@@ -5345,6 +5395,11 @@ window.HOME_ROW2 = true;
 })();
 </script>
 <style>
+/* 21.12 "⋯ עוד" */
+details.more-row{margin-top:10px}
+details.more-row>summary{list-style:none;cursor:pointer;text-align:center;padding:10px;border-radius:14px;color:var(--muted,#64748b);font-weight:700}
+details.more-row>summary::-webkit-details-marker{display:none}
+details.more-row[open]>summary{color:inherit}
 /* ===== 19.12 שיבוצי עבודה ===== */
 #jb-box{margin:0 0 14px;border-radius:20px;padding:14px;color:#fff;position:relative;overflow:hidden;
   background:radial-gradient(130% 150% at 100% 0%,#fb7185 0%,#ef4444 40%,#b91c1c 100%);box-shadow:0 12px 30px rgba(239,68,68,.32)}
@@ -5376,6 +5431,7 @@ window.HOME_ROW2 = true;
 #jb-phv .h{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;color:#fff;font-weight:800}
 #jb-phv .h button{margin-inline-start:auto;border:0;border-radius:12px;padding:11px 18px;background:#fff;color:#111;font:inherit;font-weight:900;font-size:16px;min-height:44px}
 #jb-phv .l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;align-items:center;color:#fff}
+#jb-phv .jb-doc{background:#fff7ed;color:#9a3412;border-radius:12px;padding:16px;font-weight:900;font-size:18px;width:100%;max-width:640px;text-align:center;box-sizing:border-box}#jb-phv .jb-op{display:block;text-align:center;text-decoration:none;background:#0f4c81;box-sizing:border-box}
 #jb-phv .l img{max-width:100%;border-radius:10px;background:#222}
 #jb-phv .sv{border:0;border-radius:12px;padding:10px 16px;background:#ef4444;color:#fff;font:inherit;font-weight:900;min-height:44px;width:100%;max-width:640px}
 .dark .jbc,html.dark .jbc{background:#1f2937;color:#f9fafb}
@@ -5401,7 +5457,7 @@ window.HOME_ROW2 = true;
    הדיווח נשלח עם details.jobId, והשרת סוגר את השיבוץ לבד (supabase_jobs.sql). */
 (() => {
   /* 20.12: עלה לאוויר – פעיל גם באפליקציה הרגילה */
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'עבודות ששובצו לך': 'Назначенные вам работы', 'קיבלתי': 'Принято', 'התחל דיווח': 'Начать отчёт', 'התקבל': 'Принято', 'ניווט': 'Навигация', 'חדש': 'Новое', 'מפה': 'Карта', 'חייג': 'Позвонить', 'תמונות': 'Фото', 'סגור': 'Закрыть', 'שמור לגלריה': 'Сохранить в галерею', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תמונות וקבצים': 'Фото и файлы', 'קבצים': 'файлов', 'קובץ אקסל': 'Файл Excel', 'שמור / שתף': 'Сохранить / поделиться', 'עבודות ששובצו לך': 'Назначенные вам работы', 'קיבלתי': 'Принято', 'התחל דיווח': 'Начать отчёт', 'התקבל': 'Принято', 'ניווט': 'Навигация', 'חדש': 'Новое', 'מפה': 'Карта', 'חייג': 'Позвонить', 'תמונות': 'Фото', 'סגור': 'Закрыть', 'שמור לגלריה': 'Сохранить в галерею', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются' }); } catch (e) {}
   const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
   const LS = 'jobs_cache';
   let jobs = []; try { jobs = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
@@ -5470,7 +5526,7 @@ window.HOME_ROW2 = true;
     if (!nPh(j) || document.getElementById('jb-phv')) return;
     const ov = document.createElement('div'); ov.id = 'jb-phv'; ov.dir = 'rtl';
     const hd = document.createElement('div'); hd.className = 'h';
-    const tt = document.createElement('span'); tt.textContent = '📷 ' + tr('תמונות') + ' · ' + [j.address, j.house, j.city].filter(Boolean).join(' ');
+    const tt = document.createElement('span'); tt.textContent = '📎 ' + tr('תמונות וקבצים') + ' · ' + [j.address, j.house, j.city].filter(Boolean).join(' ');
     const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ ' + tr('סגור'); x.onclick = closeViewer;
     hd.append(tt, x);
     const ls = document.createElement('div'); ls.className = 'l'; ls.textContent = '⏳';
@@ -5484,6 +5540,16 @@ window.HOME_ROW2 = true;
       js.forEach((y, k) => {
         const u = y.signedURL || y.signedUrl; if (!u) return;
         const src = /^https?:/.test(u) ? u : SB_URL + '/storage/v1' + u;
+        // 21.12: PDF / אקסל שצורפו לשיבוץ – "פתח" + "שמור / שתף"
+        const ext = (String(y.path || j.photos[k] || '').split('.').pop() || '').toLowerCase();
+        if (/^(pdf|xlsx|xls|csv)$/.test(ext)) {
+          const dc = document.createElement('div'); dc.className = 'jb-doc';
+          dc.textContent = (ext === 'pdf' ? '📄 PDF' : '📊 ' + tr('קובץ אקסל')) + ' ' + (k + 1);
+          const op = document.createElement('a'); op.className = 'sv jb-op'; op.href = src; op.target = '_blank'; op.rel = 'noopener'; op.textContent = '👁 ' + tr('פתח');
+          const sd = document.createElement('button'); sd.type = 'button'; sd.className = 'sv'; sd.textContent = '⬇️ ' + tr('שמור / שתף');
+          sd.onclick = () => saveImg(src, 'שיבוץ ' + String(j.city || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.' + ext);
+          ls.append(dc, op, sd); return;
+        }
         const im = document.createElement('img'); im.alt = ''; im.src = src;
         const sv = document.createElement('button'); sv.type = 'button'; sv.className = 'sv'; sv.textContent = '⬇️ ' + tr('שמור לגלריה');
         sv.onclick = () => saveImg(src, 'שיבוץ ' + String(j.city || '').replace(/[^\w\u0590-\u05FF-]/g, '') + ' - ' + (k + 1) + '.jpg');
@@ -5524,7 +5590,7 @@ window.HOME_ROW2 = true;
           g.textContent = pend === j.id ? tr('הטיוטה תוחלף · לחץ שוב') : '▶ ' + tr('התחל דיווח'); g.onclick = () => start(j); ac.appendChild(g); }
         const tl = ac;   // 20.12 כל הכפתורים בשורה אחת – הכרטיס נמוך יותר
         const tbtn = (cl, txt, href, fn) => { const e = document.createElement(href ? 'a' : 'button'); e.className = cl; e.textContent = txt; if (href) { e.href = href; if (!/^tel:/.test(href)) { e.target = '_blank'; e.rel = 'noopener'; } } else { e.type = 'button'; e.onclick = fn; } tl.appendChild(e); };
-        if (nPh(j)) tbtn('jbc-ph', '📷 ' + nPh(j) + ' ' + tr('תמונות'), '', () => showPhotos(j));
+        if (nPh(j)) tbtn('jbc-ph', '📎 ' + nPh(j) + ' ' + tr('קבצים'), '', () => showPhotos(j));
         const geo = j.lat != null && j.lng != null;
         if (ad || geo) tbtn('jbc-nav', '🧭 Waze', geo ? 'https://waze.com/ul?navigate=yes&ll=' + j.lat + ',' + j.lng : 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(ad));
         const tel = telOf(j.contact); if (tel) tbtn('jbc-tel', '📞 ' + tr('חייג'), 'tel:' + tel);
@@ -5695,6 +5761,57 @@ window.HOME_ROW2 = true;
   setInterval(() => paint(), 1500);
   setInterval(load, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+})();
+</script>
+<style>
+/* 21.12 הודעה בולטת במסך הבית: דיווחים שלא נשלחו לאתר */
+#unsent-box{margin:0 0 14px;border-radius:16px;padding:12px 14px;background:linear-gradient(135deg,#fef2f2,#fee2e2);border:2px solid #ef4444;color:#7f1d1d;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#unsent-box b{font-size:16px;flex:1 1 200px}
+#unsent-box small{display:block;font-weight:600;color:#991b1b;margin-top:2px}
+#unsent-box button{border:0;border-radius:12px;background:#dc2626;color:#fff;font:inherit;font-weight:900;font-size:15px;min-height:42px;padding:0 16px;cursor:pointer}
+.dark #unsent-box,html.dark #unsent-box{background:#450a0a;color:#fecaca;border-color:#f87171}.dark #unsent-box small,html.dark #unsent-box small{color:#fca5a5}
+</style>
+<script>
+/* 21.12: כשההתחברות פגה או שאין קליטה, דיווחים נשמרים רק בטלפון. עד היום הטכנאי לא ידע על זה.
+   עכשיו: במסך הבית מופיעה הודעה אדומה "X דיווחים לא נשלחו", עם כפתור "התחבר מחדש" (אם ההתחברות פגה) או "שלח עכשיו". */
+(() => {
+  const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…' }); } catch (e) {}
+  let busy = false;
+  function paint() {
+    try {
+      const old = document.getElementById('unsent-box');
+      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const src = typeof WK_SRC !== 'undefined' ? WK_SRC : 'live';
+      const n = (savedWorks || []).filter(w => w && w.sent === false && w.data && ((w.src || 'live') === src)).length;
+      const anchor = document.querySelector('#app .hero');
+      if (!home || !anchor || !n) { if (old) old.remove(); return; }
+      const noSess = !getSess();
+      const sig = n + '|' + noSess + '|' + busy;
+      if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
+      if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'unsent-box'; box.dataset.sig = sig; box.dir = 'rtl';
+      const t = document.createElement('b');
+      t.textContent = '⚠️ ' + (n === 1 ? tr('דיווח אחד לא נשלח לאתר') : n + ' ' + tr('דיווחים לא נשלחו לאתר'));
+      const sm = document.createElement('small'); sm.textContent = noSess ? tr('ההתחברות פגה – צריך להתחבר מחדש') : tr('הם שמורים בטלפון בלבד');
+      t.appendChild(sm);
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = busy ? tr('שולח…') : noSess ? tr('התחבר מחדש') : tr('שלח עכשיו');
+      b.onclick = async () => {
+        if (busy) return;
+        if (!getSess()) { try { showLogin(); } catch (e) {} return; }
+        busy = true; paint();
+        try { await sendPendingWorks(true); } catch (e) {}
+        busy = false; paint();
+        const left = (savedWorks || []).filter(w => w && w.sent === false && w.data && ((w.src || 'live') === src)).length;
+        if (left) toast(navigator.onLine === false ? 'אין קליטה – נסה שוב כשתהיה קליטה' : 'חלק מהדיווחים עדיין לא נשלחו – נסה שוב בעוד רגע');
+      };
+      box.append(t, b);
+      anchor.parentNode.insertBefore(box, anchor);   // מעל הכותרת – הדבר הראשון שהטכנאי רואה
+    } catch (e) {}
+  }
+  const st = () => { const app = document.getElementById('app'); if (!app) return setTimeout(st, 500); new MutationObserver(() => paint()).observe(app, { childList: true, subtree: true }); paint(); };
+  st(); setInterval(paint, 2000);
 })();
 </script>
 </body>
