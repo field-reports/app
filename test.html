@@ -5727,5 +5727,56 @@ details.more-row[open]>summary{color:inherit}
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 })();
 </script>
+<style>
+/* 21.12 הודעה בולטת במסך הבית: דיווחים שלא נשלחו לאתר */
+#unsent-box{margin:0 0 14px;border-radius:16px;padding:12px 14px;background:linear-gradient(135deg,#fef2f2,#fee2e2);border:2px solid #ef4444;color:#7f1d1d;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#unsent-box b{font-size:16px;flex:1 1 200px}
+#unsent-box small{display:block;font-weight:600;color:#991b1b;margin-top:2px}
+#unsent-box button{border:0;border-radius:12px;background:#dc2626;color:#fff;font:inherit;font-weight:900;font-size:15px;min-height:42px;padding:0 16px;cursor:pointer}
+.dark #unsent-box,html.dark #unsent-box{background:#450a0a;color:#fecaca;border-color:#f87171}.dark #unsent-box small,html.dark #unsent-box small{color:#fca5a5}
+</style>
+<script>
+/* 21.12: כשההתחברות פגה או שאין קליטה, דיווחים נשמרים רק בטלפון. עד היום הטכנאי לא ידע על זה.
+   עכשיו: במסך הבית מופיעה הודעה אדומה "X דיווחים לא נשלחו", עם כפתור "התחבר מחדש" (אם ההתחברות פגה) או "שלח עכשיו". */
+(() => {
+  const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…' }); } catch (e) {}
+  let busy = false;
+  function paint() {
+    try {
+      const old = document.getElementById('unsent-box');
+      const home = typeof i === 'number' && i < 0 && !viewingWork && !document.getElementById('fa-login');
+      const src = typeof WK_SRC !== 'undefined' ? WK_SRC : 'live';
+      const n = (savedWorks || []).filter(w => w && w.sent === false && w.data && ((w.src || 'live') === src)).length;
+      const anchor = document.querySelector('#app .hero');
+      if (!home || !anchor || !n) { if (old) old.remove(); return; }
+      const noSess = !getSess();
+      const sig = n + '|' + noSess + '|' + busy;
+      if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
+      if (old) old.remove();
+      const box = document.createElement('div'); box.id = 'unsent-box'; box.dataset.sig = sig; box.dir = 'rtl';
+      const t = document.createElement('b');
+      t.textContent = '⚠️ ' + (n === 1 ? tr('דיווח אחד לא נשלח לאתר') : n + ' ' + tr('דיווחים לא נשלחו לאתר'));
+      const sm = document.createElement('small'); sm.textContent = noSess ? tr('ההתחברות פגה – צריך להתחבר מחדש') : tr('הם שמורים בטלפון בלבד');
+      t.appendChild(sm);
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = busy ? tr('שולח…') : noSess ? tr('התחבר מחדש') : tr('שלח עכשיו');
+      b.onclick = async () => {
+        if (busy) return;
+        if (!getSess()) { try { showLogin(); } catch (e) {} return; }
+        busy = true; paint();
+        try { await sendPendingWorks(true); } catch (e) {}
+        busy = false; paint();
+        const left = (savedWorks || []).filter(w => w && w.sent === false && w.data && ((w.src || 'live') === src)).length;
+        if (left) toast(navigator.onLine === false ? 'אין קליטה – נסה שוב כשתהיה קליטה' : 'חלק מהדיווחים עדיין לא נשלחו – נסה שוב בעוד רגע');
+      };
+      box.append(t, b);
+      anchor.parentNode.insertBefore(box, anchor);   // מעל הכותרת – הדבר הראשון שהטכנאי רואה
+    } catch (e) {}
+  }
+  const st = () => { const app = document.getElementById('app'); if (!app) return setTimeout(st, 500); new MutationObserver(() => paint()).observe(app, { childList: true, subtree: true }); paint(); };
+  st(); setInterval(paint, 2000);
+})();
+</script>
 </body>
 </html>
