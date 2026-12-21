@@ -1201,6 +1201,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 .msg-box{background:var(--card,#fff);color:var(--tx,#0f172a);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:right}
 .msg-h{font-size:18px;font-weight:800;margin-bottom:10px}
 .msg-b{white-space:pre-wrap;line-height:1.6;margin-bottom:16px;font-size:15px}
+.msg-list{max-height:58vh;overflow:auto;margin-bottom:14px;display:flex;flex-direction:column;gap:10px}.msg-it{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:10px 12px}.msg-it b{display:block;margin-bottom:4px}.msg-it .msg-b{margin:0;font-size:14px}
 .msg-box .btn{width:100%}
 /* עבודות שמורות בשורות צרות (14.12) */
 .work-list{gap:0 !important;background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--ring),var(--shadow)}
@@ -3550,16 +3551,18 @@ async function checkMsgs() {
     const rr = await fetch(SB_URL + '/rest/v1/announcement_reads?select=announcement_id&user_id=eq.' + encodeURIComponent(sub), { headers: H });
     const done = new Set(rr.ok ? (await rr.json()).map(x => x.announcement_id) : []);
     const loc = jget('msg_read', []);
-    const a = anns.find(x => !done.has(x.id) && loc.indexOf(x.id) < 0);
-    if (!a) return;
+    // 21.12: כמה הודעות שלא נקראו (למשל כמה שיבוצים/סידורים) – קופצות יחד בחלון אחד, ו"קראתי" אחד מסמן את כולן
+    const unread = anns.filter(x => !done.has(x.id) && loc.indexOf(x.id) < 0);
+    if (!unread.length) return;
+    const a = unread[0], many = unread.length > 1;
     const ov = h('div', { id: 'msg-pop', cls: 'msg-ov', dir: 'rtl' },
-      h('div', { cls: 'msg-box', role: 'dialog' },
-        h('div', { cls: 'msg-h' }, '📣 ' + (a.title || 'הודעה מהמנהל')),
-        h('div', { cls: 'msg-b' }, a.body),
+      h('div', { cls: 'msg-box' + (many ? ' msg-many' : ''), role: 'dialog' },
+        many ? h('div', { cls: 'msg-h' }, '📣 ' + unread.length + ' ' + (typeof I18N !== 'undefined' && I18N.t ? I18N.t('הודעות חדשות') : 'הודעות חדשות')) : h('div', { cls: 'msg-h' }, '📣 ' + (a.title || 'הודעה מהמנהל')),
+        many ? h('div', { cls: 'msg-list' }, ...unread.map(x => h('div', { cls: 'msg-it' }, h('b', {}, x.title || 'הודעה מהמנהל'), h('div', { cls: 'msg-b' }, x.body || '')))) : h('div', { cls: 'msg-b' }, a.body),
         h('button', { type: 'button', cls: 'btn', id: 'msg-ok', onclick: async () => {
-          loc.push(a.id); jset('msg_read', loc.slice(-100));
+          unread.forEach(x => loc.push(x.id)); jset('msg_read', loc.slice(-100));
           ov.remove();
-          try { const t2 = await authToken(); await fetch(SB_URL + '/rest/v1/announcement_reads', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t2, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ announcement_id: a.id }) }); } catch (e) {}
+          try { const t2 = await authToken(); await fetch(SB_URL + '/rest/v1/announcement_reads', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t2, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(unread.map(x => ({ announcement_id: x.id }))) }); } catch (e) {}
           setTimeout(checkMsgs, 400);
         } }, 'קראתי')));
     document.body.appendChild(ov);
@@ -5192,7 +5195,7 @@ window.HOME_ROW2 = true;
    שבו הטיקט, המתחם, העיר, הכתובת, מספר הבית והארונית כבר ממולאים – נשאר להשלים רק את העבודה.
    הדיווח נשלח עם details.mtTask, והשרת סוגר את התקלה לבד. */
 (() => {
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תמונות וקבצים': 'Фото и файлы', 'קובץ אקסל': 'Файл Excel', 'שמור / שתף': 'Сохранить / поделиться', 'נשמר': 'Сохранено', 'נווט לנקודה ב-Waze': 'Навигация к точке в Waze', 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'תמונות וקבצים': 'Фото и файлы', 'קובץ אקסל': 'Файл Excel', 'שמור / שתף': 'Сохранить / поделиться', 'נשמר': 'Сохранено', 'נווט לנקודה ב-Waze': 'Навигация к точке в Waze', 'הודעות חדשות': 'новых сообщений', 'תקלות שהוקצו לך': 'Назначенные вам неисправности', 'פתח': 'Открыть', 'הטיוטה תוחלף · לחץ שוב': 'Черновик будет заменён · нажмите ещё раз', 'תמונות התקלה': 'Фото неисправности', 'סגור': 'Закрыть', 'אין קליטה – אי אפשר לטעון את התמונות': 'Нет связи – фото не загружаются', 'שמור לגלריה': 'Сохранить в галерею', 'התמונה נשמרה': 'Фото сохранено', 'השמירה נכשלה – נסה שוב': 'Не удалось сохранить – попробуйте ещё раз', 'קיבלתי': 'Принято', 'התקבל': 'Принято' }); } catch (e) {}
   const LS = 'mt_tasks_cache';
   let tasks = []; try { tasks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) {}
   let busy = false, pend = null;
