@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>פיילוט תשתיות</title>
-<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואם צריך גם שוחות, וסרטון פתיחת גוב וסרטון סגירת גוב, חובה, עד 15 שניות כל אחד, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; המיקום נשמר בצילום של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
+<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואם צריך גם שוחות, וסרטון פתיחת גוב וסרטון סגירת גוב, חובה, עד 15 שניות כל אחד, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; בכפתור ׳שמור מיקום׳ נשמר הנ״צ של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -110,6 +110,9 @@ th{background:var(--asph);color:#fff;font-weight:600}
 .ask{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:18px;z-index:9}
 .ask>div{background:var(--card);border-radius:22px;padding:20px;max-width:440px;width:100%}
 .ask h2{margin:0 0 6px;font-size:24px}
+.locb{width:100%;min-height:56px;border-radius:16px;background:var(--asph);color:#fff;font-size:17px;font-weight:800}
+.locb.on{background:var(--ok)}
+.locs{margin:4px 0 0;font-size:13px;color:var(--mute);text-align:center}
 .pilotlink{position:absolute;top:22px;left:16px;background:var(--hv2);color:#1a1300;font-size:14px;font-weight:800;border-radius:30px;padding:0 14px;min-height:40px}
 </style>
 <div class="wrap">
@@ -133,7 +136,7 @@ const heDate=s=>s?s.split('-').reverse().join('/'):'';
 const HDR={code:'991226802',total:'2105',a:'בית שמש שדרות יגאל אלון 555',b:'בית שמש בן צבי 15',planner:'אר גמן',sup:'',street:'',contractor:'תייקום',cable:'10611',type:'שחור פס לבן',size:'144',city:'ציר בית שמש-מסמייה'};
 const PLAN=[['198504',0,1,20],['198345',73,106,122],['202133',108,237,257],['192132',86,344,364],['192131',47,'',''],['162130',49,'',''],['162129',44,508,528],['172128',43,575,588],['162127',76,'',''],['182126',48,617,637],['182125',85,825,845],['162185',58,904,924],['142186',99,1037,1057],['182187',100,1163,1183],['152188',12,1198,1218],['197538',82,1301,1321],['172189',44,1370,1390],['177799',24,1416,1436],['182202',62,1505,1525],['202201',75,1603,1623],['172192',31,1666,1686],['182193',60,1734,1754],['172194',18,1780,1800],['202195',71,1875,1895],['172196',49,1943,1963],['182197',66,2034,2054],['152198',29,2085,2105]];
 const newRoute=()=>({hdr:{...HDR},govs:PLAN.map(([n,d])=>({n,d,a:'',b:''}))});
-const blank=()=>({date:today(),project:'',city:'',addr:'',drums:[],drum:'',len:0,locs:[null,null],locErr:['',''],photos:[],shafts:[],vids:{open:'',close:''},vidErr:{},vidLen:{},route:newRoute(),gi:0,sheet:'',t0:Date.now(),backs:0,fixes:0});
+const blank=()=>({date:today(),project:'',city:'',addr:'',drums:[],drum:'',len:0,locs:[null,null],locBusy:[0,0],locErr:['',''],photos:[],shafts:[],vids:{open:'',close:''},vidErr:{},vidLen:{},route:newRoute(),gi:0,sheet:'',t0:Date.now(),backs:0,fixes:0});
 const R=()=>S.route;
 const live=()=>R().govs.filter(g=>!g.skip);
 const filled=g=>g.a!==''&&g.b!=='';
@@ -217,10 +220,11 @@ photos:()=>`
  <button class="back" data-b="sheet">→ חזרה</button>
  <h1>תמונות וסרטון</h1>
  <label>קצוות הכבל</label>
- <p class="hint" style="text-align:right;margin:0 0 8px;color:var(--hv);font-weight:700">צלם כל קצה רק כשאתה עומד בגוב הקצה, אחרי ההשחלה</p>
+ <p class="hint" style="text-align:right;margin:0 0 8px;color:var(--hv);font-weight:700">שמור מיקום לכל קצה כשאתה עומד בגוב הקצה, אחרי ההשחלה</p>
  <div class="tiles">
   ${[0,1].map(i=>`<label class="photo" for="ph${i}" style="min-height:150px;font-size:19px">${S.photos[i]?`<img src="${S.photos[i]}" alt="קצה ${i?'ב':'א'}">`:`📷<br>קצה ${i?'ב':'א'}<br><small style="font-weight:600;color:var(--mute)">גוב ${esc(endGov(i))}</small>`}<input type="file" id="ph${i}" data-ph="${i}" accept="image/*" capture="environment"></label>`).join('')}
  </div>
+ <div class="tiles" style="margin-top:8px">${[0,1].map(i=>`<div><button class="locb${S.locs[i]?' on':''}" data-loc="${i}">📍 ${S.locs[i]?'מיקום נשמר ✓':'שמור מיקום קצה '+(i?'ב':'א')}</button><p class="locs">${S.locs[i]?`<span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span>`:S.locBusy?.[i]?'מאתר…':S.locErr[i]?'לא הצליח – נסה שוב':'לחץ כשאתה עומד בגוב הקצה'}</p></div>`).join('')}</div>
  <label>שוחות <span style="font-weight:400;color:var(--mute)">(לא חובה, אפשר כמה תמונות)</span></label>
  <div class="tiles">
   ${S.shafts.map((src,k)=>`<div class="photo" style="min-height:150px;position:relative"><img src="${src}" alt="שוחה ${k+1}"><button data-rmshaft="${k}" style="position:absolute;top:6px;left:6px;background:#c62828;color:#fff;border-radius:20px;min-height:36px;padding:0 12px;font-size:14px">מחק</button></div>`).join('')}
@@ -310,13 +314,13 @@ async function drawSheet(){
 }
 function grabLoc(i){
  const re=()=>{if(['sum','photos','sheet'].includes(S.step))draw()};
- const done=()=>{S.locErr[i]='x';re()};
+ const done=()=>{S.locErr[i]='x';if(S.locBusy)S.locBusy[i]=0;re()};
  try{if(!navigator.geolocation)return done();
-  navigator.geolocation.getCurrentPosition(p=>{S.locs[i]={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6)};S.locErr[i]='';re()},done,{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+  navigator.geolocation.getCurrentPosition(p=>{S.locs[i]={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6)};S.locErr[i]='';if(S.locBusy)S.locBusy[i]=0;re()},done,{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
  }catch(e){done()}
 }
 const endGov=i=>{const g=live();return g.length?(g[i?g.length-1:0].n||'—'):'—'};
-const locRow=i=>S.locs[i]?`<b><span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span><br><a href="https://waze.com/ul?ll=${S.locs[i].lat},${S.locs[i].lng}&navigate=yes" target="_blank" rel="noopener">Waze</a> · <a href="https://www.google.com/maps?q=${S.locs[i].lat},${S.locs[i].lng}" target="_blank" rel="noopener">מפות</a></b>`:`<b style="color:var(--mute);font-weight:400">${S.locErr[i]?'לא זמין בגרסת הניסיון':'מאתר…'}</b>`;
+const locRow=i=>S.locs[i]?`<b><span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span><br><a href="https://waze.com/ul?ll=${S.locs[i].lat},${S.locs[i].lng}&navigate=yes" target="_blank" rel="noopener">Waze</a> · <a href="https://www.google.com/maps?q=${S.locs[i].lat},${S.locs[i].lng}" target="_blank" rel="noopener">מפות</a></b>`:`<b style="color:var(--mute);font-weight:400">${S.locErr[i]?'לא זמין':'לא נשמר'}</b>`;
 function waText(){
  const L=live(),e=i=>{const l=S.locs[i];return `קצה ${i?'ב':'א'}: גוב ${endGov(i)}`+(l?` – ${l.lat}, ${l.lng}\nhttps://www.google.com/maps?q=${l.lat},${l.lng}`:'')};
  return [`*דיווח השחלת כבל*`,`תאריך: ${heDate(S.date)}`,`טכנאי: ${S.tech} · צוות: ${S.team}`,`פרויקט: ${S.project}`+(S.city?` · ${S.city}`:'')+(S.addr?` · ${S.addr}`:''),
@@ -354,6 +358,7 @@ document.addEventListener('click',e=>{
  if(t.dataset.skip!=null){const v=R().govs[+t.dataset.skip];v.skip=!v.skip;keep(draw);return}
  if(t.dataset.addg!=null){R().govs.splice(+t.dataset.addg,0,{n:'',d:'',a:'',b:'',added:true});keep(draw);setTimeout(()=>$('n_'+t.dataset.addg)?.focus(),0);return}
  if(t.dataset.rmg!=null){R().govs.splice(+t.dataset.rmg,1);keep(draw);return}
+ if(t.dataset.loc!=null){const i=+t.dataset.loc;S.locBusy=S.locBusy||[];S.locBusy[i]=1;S.locErr[i]='';draw();grabLoc(i);return}
  if(t.dataset.rmshaft!=null){S.shafts.splice(+t.dataset.rmshaft,1);FILES.shafts.splice(+t.dataset.rmshaft,1);draw();return}
  if(t.dataset.rmvid){S.vids[t.dataset.rmvid]='';delete FILES.vids[t.dataset.rmvid];S.vidErr[t.dataset.rmvid]='';draw();return}
  if(t.dataset.del!=null){S.drum=$('drum')?.value||S.drum;S.drums.splice(+t.dataset.del,1);draw();return}
@@ -395,7 +400,6 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
  const f=e.target.files?.[0];if(!f)return;
- if(e.target.dataset.ph!=null)grabLoc(+e.target.dataset.ph);
  if(e.target.dataset.ph!=null){const i=+e.target.dataset.ph,r=new FileReader();FILES.ends[i]=f;r.onload=()=>{S.photos[i]=r.result;draw()};r.readAsDataURL(f)}
  if(e.target.id==='sh'){[...e.target.files].slice(0,12-S.shafts.length).forEach(f=>{const r=new FileReader();FILES.shafts.push(f);r.onload=()=>{S.shafts.push(r.result);draw()};r.readAsDataURL(f)})}
  if(e.target.dataset.vid){const k=e.target.dataset.vid,url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
