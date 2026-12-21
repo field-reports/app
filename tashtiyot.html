@@ -224,7 +224,7 @@ photos:()=>`
  <div class="tiles">
   ${[0,1].map(i=>`<label class="photo" for="ph${i}" style="min-height:150px;font-size:19px">${S.photos[i]?`<img src="${S.photos[i]}" alt="קצה ${i?'ב':'א'}">`:`📷<br>קצה ${i?'ב':'א'}<br><small style="font-weight:600;color:var(--mute)">גוב ${esc(endGov(i))}</small>`}<input type="file" id="ph${i}" data-ph="${i}" accept="image/*" capture="environment"></label>`).join('')}
  </div>
- <div class="tiles" style="margin-top:8px">${[0,1].map(i=>`<div><button class="locb${S.locs[i]?' on':''}" data-loc="${i}">📍 ${S.locs[i]?'מיקום נשמר ✓':'שמור מיקום קצה '+(i?'ב':'א')}</button><p class="locs">${S.locs[i]?`<span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span>`:S.locBusy?.[i]?'מאתר…':S.locErr[i]?'לא הצליח – נסה שוב':'לחץ כשאתה עומד בגוב הקצה'}</p></div>`).join('')}</div>
+ <div class="tiles" style="margin-top:8px">${[0,1].map(i=>`<div><button class="locb${S.locs[i]?' on':''}" data-loc="${i}">📍 ${S.locs[i]?'מיקום נשמר ✓':'שמור מיקום קצה '+(i?'ב':'א')}</button><p class="locs">${S.locs[i]?`<span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span>`:S.locBusy?.[i]?'מאתר…':S.locErr[i]?'לא הצליח. בדוק שהמיקום (GPS) דולק ושאישרת גישה, ונסה שוב':'לחץ כשאתה עומד בגוב הקצה'}</p></div>`).join('')}</div>
  <label>שוחות <span style="font-weight:400;color:var(--mute)">(לא חובה, אפשר כמה תמונות)</span></label>
  <div class="tiles">
   ${S.shafts.map((src,k)=>`<div class="photo" style="min-height:150px;position:relative"><img src="${src}" alt="שוחה ${k+1}"><button data-rmshaft="${k}" style="position:absolute;top:6px;left:6px;background:#c62828;color:#fff;border-radius:20px;min-height:36px;padding:0 12px;font-size:14px">מחק</button></div>`).join('')}
@@ -234,8 +234,8 @@ photos:()=>`
  <label class="photo" for="v_${k}" style="min-height:100px;font-size:20px;border-color:var(--mute)">${S.vids[k]?`<video src="${S.vids[k]}" controls playsinline style="width:100%;max-height:240px"></video>`:'🎥 צלם סרטון'}<input type="file" id="v_${k}" data-vid="${k}" accept="video/*" capture="environment"></label>
  ${S.vidErr[k]?`<p style="color:#c62828;font-weight:800;text-align:center;margin:8px 0 0">${esc(S.vidErr[k])}</p>`:''}
  ${S.vids[k]?`<button class="ghost" data-rmvid="${k}" style="margin-top:8px;min-height:48px;font-size:16px">מחק סרטון</button>`:''}`).join('')}
- <button class="big" id="okPhotos" ${S.photos[0]&&S.photos[1]&&S.vids.open&&S.vids.close?'':'disabled'} style="margin-top:18px">המשך ←</button>
- ${S.photos[0]&&S.photos[1]&&S.vids.open&&S.vids.close?'':'<p class="note" style="margin-top:4px">צריך תמונה של שני הקצוות, סרטון פתיחה וסרטון סגירה</p>'}`,
+ <button class="big" id="okPhotos" ${S.photos[0]&&S.photos[1]&&S.locs[0]&&S.locs[1]&&S.vids.open&&S.vids.close?'':'disabled'} style="margin-top:18px">המשך ←</button>
+ ${S.photos[0]&&S.photos[1]&&S.locs[0]&&S.locs[1]&&S.vids.open&&S.vids.close?'':'<p class="note" style="margin-top:4px">צריך תמונה ומיקום של שני הקצוות, סרטון פתיחה וסרטון סגירה</p>'}`,
 sum:()=>`
  <button class="back" data-b="photos">→ חזרה</button>
  <h1>הכול נכון?</h1>
@@ -410,7 +410,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.tar
 
 const h=window.claude?.hot;
 h?.snapshot(()=>({...S,photos:[],shafts:[],vids:{open:'',close:''},sheet:''}));
-const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(!S.vids)S.vids={open:'',close:''};if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.vids?.open&&S.vids?.close))S.step='photos';draw()};
+const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(!S.vids)S.vids={open:'',close:''};if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.vids?.open&&S.vids?.close&&S.locs?.[0]&&S.locs?.[1]))S.step='photos';draw()};
 h?.ready?h.ready(start):start(h?.data??{});
 }
 </script>
