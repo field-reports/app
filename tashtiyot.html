@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>פיילוט תשתיות</title>
+<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואת השוחות, וסרטון פתיחת גוב וסרטון סגירת גוב, חובה, עד 15 שניות כל אחד, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; המיקום נשמר בצילום של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#111214);--card:light-dark(#fff,#1c1d21);--ink:light-dark(#16171a,#f3f1ec);--mute:light-dark(#5d5f66,#a3a5ac);--line:light-dark(#e2ddd2,#2c2e34);--hv:#ff6a13;--hv2:#ffd23f;--asph:#1d1f24;--ok:#1f9d55}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--asph);color:var(--ink);font:17px/1.5 Rubik,Arial,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hv2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:520px;margin:0 auto;min-height:100vh;background:var(--bg);display:flex;flex-direction:column;position:relative}
+.top{background:repeating-linear-gradient(-45deg,var(--hv) 0 22px,var(--hv2) 22px 44px);height:12px}
+header{background:var(--asph);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+header b{font-size:20px;font-weight:900}
+header small{color:#c9cbd1;display:block;font-size:13px}
+.cone{width:40px;height:40px;flex:none}
+.prog{display:flex;gap:6px;padding:12px 18px 0}
+.prog i{flex:1;height:8px;border-radius:9px;background:var(--line)}
+.prog i.on{background:var(--hv)}
+main{flex:1;padding:18px}
+h1{font-size:34px;line-height:1.05;margin:6px 0 8px;font-weight:900}
+.sub{color:var(--mute);margin:0 0 18px;font-size:18px}
+.big{width:100%;min-height:76px;border-radius:20px;background:var(--hv);color:#1a0d00;font-size:26px;font-weight:900;box-shadow:0 6px 0 #b84500;margin:8px 0 14px;transition:transform .08s}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #b84500}
+.big[disabled]{background:var(--line);color:var(--mute);box-shadow:none}
+.ghost{width:100%;min-height:60px;border-radius:18px;background:var(--card);border:2px solid var(--line);font-size:20px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:14px 10px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:19px;font-weight:800;text-align:center;line-height:1.2}
+.tile svg{width:62px;height:62px}
+.tile em{font-style:normal;font-weight:400;font-size:14px;color:var(--mute)}
+.tile.sel{border-color:var(--hv);background:light-dark(#fff1e6,#2a1a10)}
+.qty{background:var(--card);border-radius:24px;padding:18px;text-align:center;border:3px solid var(--line)}
+.qty input{width:100%;font:900 72px/1 Rubik,sans-serif;text-align:center;border:0;background:none;color:var(--ink)}
+.qty .u{font-size:22px;color:var(--mute);font-weight:600}
+.pm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.pm button{min-height:64px;border-radius:16px;font-size:24px;font-weight:900;background:var(--asph);color:#fff}
+.pm button.p{background:var(--hv2);color:#1a1300}
+label{display:block;font-weight:800;font-size:19px;margin:14px 0 6px}
+.f{width:100%;font:600 20px Rubik,sans-serif;padding:16px;border-radius:16px;border:3px solid var(--line);background:var(--card);color:var(--ink)}
+.f:focus{border-color:var(--hv)}
+.photo{display:flex;align-items:center;justify-content:center;gap:12px;min-height:170px;border:4px dashed var(--hv);border-radius:24px;background:var(--card);font-size:24px;font-weight:900;cursor:pointer;text-align:center;overflow:hidden}
+.photo img{width:100%;max-height:300px;object-fit:cover}
+.photo input{display:none}
+.row{display:flex;justify-content:space-between;gap:10px;padding:14px 0;border-bottom:2px solid var(--line);font-size:19px}
+.row span:first-child{color:var(--mute)}
+.row b{text-align:left}
+.item{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:8px;border:2px solid var(--line);font-weight:700}
+.item span{flex:1}
+.item button{background:none;font-size:15px;color:#c62828;min-height:44px;padding:0 8px}
+.done{text-align:center;padding-top:30px}
+.check{width:150px;height:150px;border-radius:50%;background:var(--ok);margin:0 auto 18px;display:grid;place-items:center;animation:pop .4s}
+@keyframes pop{0%{transform:scale(.3)}80%{transform:scale(1.1)}100%{transform:scale(1)}}
+.back{background:none;color:var(--mute);font-size:18px;min-height:48px;padding:0;margin-bottom:4px;font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:18px;text-align:center}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{background:var(--asph);color:#fff;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.kpis div{background:var(--card);border-radius:16px;padding:12px;border:2px solid var(--line)}
+.kpis b{display:block;font-size:30px;font-weight:900;color:var(--hv)}
+.kpis span{font-size:14px;color:var(--mute)}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.dot{width:40px;height:40px;border-radius:12px;background:var(--card);border:2px solid var(--line);font-size:14px;font-weight:700}
+.dot.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+.dot.cur{outline:3px solid var(--hv);outline-offset:1px}
+.gcard{background:var(--card);border:3px solid #1f5fd1;border-radius:22px;padding:16px}
+.gnum{font:900 54px/1 Rubik,sans-serif;text-align:center}
+.gnum small{display:block;font-size:15px;font-weight:600;color:var(--mute);margin-bottom:6px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.num{font-size:30px;font-weight:900;text-align:center}
+.dist{display:flex;gap:8px;align-items:center}
+.dist .f{width:130px;text-align:center}
+.hint{color:var(--mute);font-size:14px;margin:10px 0 0;text-align:center}
+.nav2{display:flex;gap:10px;margin-top:16px}
+.nav2 .big{flex:2;margin:0}.nav2 .ghost{flex:1;min-height:76px}
+.sheetbox{background:#fff;border-radius:12px;overflow-x:auto;border:2px solid var(--line)}
+.sheetbox img{width:max(100%,1000px);display:block}
+.gstick{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;font-size:17px}
+.gstick b{font-size:24px;color:var(--hv)}
+.gbar{height:8px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}
+.gbar i{display:block;height:100%;background:var(--ok);transition:width .2s}
+.grow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;background:var(--card);border:3px solid #1f5fd1;border-radius:18px;padding:10px 12px}
+.grow.ok{border-color:var(--ok);background:light-dark(#eefaf2,#122a1c)}
+.grow label{margin:0 0 4px;font-size:15px;font-weight:600;color:var(--mute)}
+.grow .num{padding:10px 4px;font-size:24px}
+.gid{font:900 22px/1.1 Rubik,sans-serif;padding-bottom:12px}
+.gid small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.gspan{display:flex;align-items:center;gap:8px;padding:6px 14px;color:var(--mute);font-size:15px}
+.gspan label{margin:0;font-size:15px;font-weight:600}
+.gspan .f{width:84px;padding:8px;font-size:17px;text-align:center}
+.grow{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.gact{grid-column:1/-1;display:flex;justify-content:flex-start;margin-top:-2px}
+.gact button{background:none;color:var(--mute);font-size:14px;font-weight:600;min-height:36px;padding:0 4px;text-decoration:underline}
+.grow.skip{opacity:.55;border-style:dashed;border-color:var(--mute);background:var(--bg)}
+.grow.skip .gid{text-decoration:line-through}
+.grow.added{border-color:var(--hv)}
+.gspan.sk{opacity:.4}
+.addg{display:block;margin:2px auto 4px;background:none;color:var(--hv);font-size:14px;font-weight:700;min-height:36px;opacity:.85}
+.ask{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:18px;z-index:9}
+.ask>div{background:var(--card);border-radius:22px;padding:20px;max-width:440px;width:100%}
+.ask h2{margin:0 0 6px;font-size:24px}
+.pilotlink{position:absolute;top:22px;left:16px;background:var(--hv2);color:#1a1300;font-size:14px;font-weight:800;border-radius:30px;padding:0 14px;min-height:40px}
+</style>
+<div class="wrap">
+  <div class="top"></div>
+  <header>
+    <svg class="cone" viewBox="0 0 40 40" aria-hidden="true"><path d="M15 4h10l9 30H6z" fill="#ff6a13"/><path d="M12.5 14h15l2 7h-19zM9.5 25h21l1.5 5h-24z" fill="#fff"/><rect x="3" y="33" width="34" height="5" rx="2" fill="#ffd23f"/></svg>
+    <div><b>דיווח תשתיות</b><small>גרסת פיילוט</small></div>
+  </header>
+  <button class="pilotlink" id="pl">תוצאות פיילוט</button>
+  <div class="prog" id="prog"></div>
+  <main id="app"></main>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const heDate=s=>s?s.split('-').reverse().join('/'):'';
+// מסלול לדוגמה – מתוך הדוח ששלחת (מה שהמתכנן נותן: מספרי גובים ומרחקים)
+const HDR={code:'991226802',total:'2105',a:'בית שמש שדרות יגאל אלון 555',b:'בית שמש בן צבי 15',planner:'אר גמן',sup:'HC3491',street:'',contractor:'תייקום',cable:'10611',type:'שחור פס לבן',size:'144',city:'ציר בית שמש-מסמייה'};
+const PLAN=[['198504',0,1,20],['198345',73,106,122],['202133',108,237,257],['192132',86,344,364],['192131',47,'',''],['162130',49,'',''],['162129',44,508,528],['172128',43,575,588],['162127',76,'',''],['182126',48,617,637],['182125',85,825,845],['162185',58,904,924],['142186',99,1037,1057],['182187',100,1163,1183],['152188',12,1198,1218],['197538',82,1301,1321],['172189',44,1370,1390],['177799',24,1416,1436],['182202',62,1505,1525],['202201',75,1603,1623],['172192',31,1666,1686],['182193',60,1734,1754],['172194',18,1780,1800],['202195',71,1875,1895],['172196',49,1943,1963],['182197',66,2034,2054],['152198',29,2085,2105]];
+const newRoute=()=>({hdr:{...HDR},govs:PLAN.map(([n,d])=>({n,d,a:'',b:''}))});
+const blank=()=>({date:today(),project:'',addr:'',drums:[],drum:'',len:0,locs:[null,null],locErr:['',''],photos:[],shafts:[],vids:{open:'',close:''},vidErr:{},vidLen:{},route:newRoute(),gi:0,sheet:'',t0:Date.now(),backs:0,fixes:0});
+const R=()=>S.route;
+const live=()=>R().govs.filter(g=>!g.skip);
+const filled=g=>g.a!==''&&g.b!=='';
+const routeLen=()=>{let t=0,seen=false;R().govs.forEach(g=>{if(g.skip)return;if(seen)t+=(+g.d||0);seen=true});return t};
+const cableLen=()=>Math.max(0,...R().govs.flatMap(g=>[+g.a||0,+g.b||0]));
+const missing=()=>live().filter(g=>!filled(g)).length;
+let S={step:'home',tech:'',team:'',...blank()};
+let LOG=[];
+try{LOG=JSON.parse(localStorage.getItem('pilotLog')||'[]');S.tech=localStorage.getItem('pilotTech')||'';S.team=localStorage.getItem('pilotTeam')||''}catch(e){}
+const saveLog=()=>{try{localStorage.setItem('pilotLog',JSON.stringify(LOG))}catch(e){}};
+const STEPS=['info','cable','route','sheet','photos','sum'];
+const ICD='<svg viewBox="0 0 64 64" width="40" height="40" style="flex:none"><circle cx="32" cy="32" r="26" fill="#ff6a13"/><circle cx="32" cy="32" r="16" fill="none" stroke="#1d1f24" stroke-width="5"/><circle cx="32" cy="32" r="5" fill="#1d1f24"/></svg>';
+
+function go(s){S.step=s;draw();window.scrollTo(0,0)}
+function back(s){S.backs++;go(s)}
+function prog(){const i=STEPS.indexOf(S.step);$('prog').innerHTML=i<0?'':STEPS.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}
+const drumList=()=>S.drums.map((d,k)=>`<div class="item">${ICD}<span>תוף ${esc(d.drum)} – ${d.len} מטר</span><button data-del="${k}">הסר</button></div>`).join('');
+const totalLen=()=>S.drums.reduce((a,d)=>a+d.len,0);
+
+const V={
+home:()=>`
+ <h1>שלום${S.tech?' '+esc(S.tech):''} 👷</h1>
+ <p class="sub">דיווח השחלת כבל – פחות מדקה.</p>
+ <label for="tech">השם שלך</label>
+ <input class="f" id="tech" value="${esc(S.tech)}" placeholder="למשל: יוסי" autocomplete="off">
+ <button class="big" id="start" style="margin-top:22px">+ דיווח חדש</button>
+ <p class="note">גרסת ניסיון – הדיווחים נשמרים רק בטלפון הזה</p>`,
+info:()=>`
+ <button class="back" data-b="home">→ ביטול</button>
+ <h1>פרטי העבודה</h1>
+ <label for="team">שם צוות</label>
+ <input class="f" id="team" value="${esc(S.team)}" placeholder="למשל: צוות 2" autocomplete="off">
+ <label for="date">תאריך</label>
+ <input class="f" id="date" type="date" value="${esc(S.date)}" dir="ltr" style="text-align:right">
+ <label for="project">שם פרויקט</label>
+ <input class="f" id="project" value="${esc(S.project)}" placeholder="למשל: חדרה מערב" autocomplete="off">
+ <label for="addr">כתובת <span style="font-weight:400;color:var(--mute)">(לא חובה)</span></label>
+ <input class="f" id="addr" value="${esc(S.addr)}" placeholder="למשל: הרצל 12" autocomplete="off">
+ <button class="big" id="okInfo" style="margin-top:22px">המשך ←</button>`,
+cable:()=>`
+ <button class="back" data-b="info">→ חזרה</button>
+ <h1>תוף וכבל</h1>
+ ${S.drums.length?`<div style="margin-bottom:6px">${drumList()}</div><p class="sub" style="margin:4px 0 10px">סה״כ ${totalLen()} מטר. אפשר להוסיף עוד תוף:</p>`:''}
+ <label for="cab">מספר כבל</label>
+ <input class="f" id="cab" value="${esc(R().hdr.cable)}" inputmode="numeric" placeholder="מספר הכבל" autocomplete="off" dir="ltr" style="text-align:right">
+ <label for="drum">מספר תוף</label>
+ <input class="f" id="drum" value="${esc(S.drum)}" inputmode="text" placeholder="המספר שעל התוף" autocomplete="off" dir="ltr" style="text-align:right">
+ <label for="q">אורך כבל שהושחל</label>
+ <div class="qty"><input id="q" inputmode="numeric" value="${S.len}" aria-label="אורך כבל במטרים"><div class="u">מטר</div>
+ <div class="pm"><button data-d="-10">10-</button><button data-d="-1">1-</button><button class="p" data-d="1">1+</button><button class="p" data-d="10">10+</button></div></div>
+ <button class="ghost" id="addDrum" style="margin-top:16px">+ שמור והוסף תוף נוסף</button>
+ <button class="big" id="okCable" style="margin-top:12px">המשך ←</button>`,
+route:()=>{const g=R().govs,L=live(),done=L.filter(filled).length;return`
+ <button class="back" data-b="cable">→ חזרה</button>
+ <h1>מידות בגובים</h1>
+ <p class="sub">כבל ${esc(R().hdr.cable)} · המסלול מהמתכנן. מקלידים את המספרים שעל הכבל בכל גוב.</p>
+ <div class="gstick"><b id="gcount">${done}</b> מתוך <span id="gtot">${L.length}</span> גובים מולאו<div class="gbar"><i id="gbar" style="width:${L.length?Math.round(done/L.length*100):0}%"></i></div></div>
+ <p class="hint" style="text-align:right;margin:0 0 10px">הסקיצה התארכה? ״+ הוסף גוב כאן״ · התקצרה? ״לא בוצע״ על הגוב</p>
+ <div class="glist">${g.map((v,k)=>`${k?`<div class="gspan${v.skip?' sk':''}"><span>↓</span><label for="d_${k}">מרחק</label><input class="f" id="d_${k}" inputmode="numeric" value="${esc(v.d)}" ${v.skip?'disabled':''}><span>מ׳</span></div>`:''}
+  <div class="grow${v.skip?' skip':filled(v)?' ok':''}${v.added?' added':''}" id="row_${k}">
+   <div class="gid"><small>${v.added?'גוב שנוסף בשטח':'גוב '+(k+1)}</small>${v.added?`<input class="f" id="n_${k}" inputmode="numeric" value="${esc(v.n)}" placeholder="מספר גוב" style="padding:8px;font-size:18px">`:esc(v.n)}</div>
+   <div><label for="a_${k}">כניסה</label><input class="f num" id="a_${k}" inputmode="numeric" value="${esc(v.a)}" ${v.skip?'disabled':''}></div>
+   <div><label for="b_${k}">יציאה</label><input class="f num" id="b_${k}" inputmode="numeric" value="${esc(v.b)}" ${v.skip?'disabled':''}></div>
+   <div class="gact">${v.added?`<button data-rmg="${k}">מחק גוב</button>`:`<button data-skip="${k}">${v.skip?'↩ החזר – בוצע':'לא בוצע'}</button>`}</div>
+  </div>
+  <button class="addg" data-addg="${k+1}">+ הוסף גוב כאן</button>`).join('')}</div>
+ <button class="big" id="toSheet" style="margin-top:18px">הצג שרטוט ←</button>
+ <button class="ghost" id="sample" style="font-size:16px;min-height:48px">מלא מידות לדוגמה (לניסיון)</button>
+ ${S.ask?`<div class="ask"><div><h2>${S.ask.length} גובים בלי מידות בקצה המסלול</h2><p>גובים ${S.ask.map(k=>esc(g[k].n)).join(', ')}. הם בוצעו?</p>
+  <button class="big" id="askSkip">לא בוצעו – סמן ״לא בוצע״</button><button class="ghost" id="askKeep">בוצעו, בלי מידות</button><button class="back" id="askBack" style="width:100%">חזרה למילוי</button></div></div>`:''}`},
+sheet:()=>{const m=missing();return`
+ <button class="back" data-b="route">→ חזרה למידות</button>
+ <h1>השרטוט מוכן</h1>
+ <p class="sub">אורך תוואי ${routeLen()} מ׳ · אורך כללי ${esc(R().hdr.total)} מ׳ · אורך כללי לאחר השחלה ${totalLen()} מ׳${m?` · ${live().length-m} מתוך ${live().length} גובים עם מידות`:''}</p>
+ <div class="sheetbox"><img id="sheetImg" alt="שרטוט מסלול הכבל"></div>
+ <p class="note">לשמירה בטלפון: לחיצה ארוכה על השרטוט ← שמור תמונה</p>
+ <button class="big" id="okSheet">צרף לדיווח והמשך ←</button>`},
+photos:()=>`
+ <button class="back" data-b="sheet">→ חזרה</button>
+ <h1>תמונות וסרטון</h1>
+ <label>קצוות הכבל</label>
+ <p class="hint" style="text-align:right;margin:0 0 8px;color:var(--hv);font-weight:700">צלם כל קצה רק כשאתה עומד בגוב הקצה, אחרי ההשחלה</p>
+ <div class="tiles">
+  ${[0,1].map(i=>`<label class="photo" for="ph${i}" style="min-height:150px;font-size:19px">${S.photos[i]?`<img src="${S.photos[i]}" alt="קצה ${i?'ב':'א'}">`:`📷<br>קצה ${i?'ב':'א'}<br><small style="font-weight:600;color:var(--mute)">גוב ${esc(endGov(i))}</small>`}<input type="file" id="ph${i}" data-ph="${i}" accept="image/*" capture="environment"></label>`).join('')}
+ </div>
+ <label>שוחות</label>
+ <div class="tiles">
+  ${S.shafts.map((src,k)=>`<div class="photo" style="min-height:150px;position:relative"><img src="${src}" alt="שוחה ${k+1}"><button data-rmshaft="${k}" style="position:absolute;top:6px;left:6px;background:#c62828;color:#fff;border-radius:20px;min-height:36px;padding:0 12px;font-size:14px">מחק</button></div>`).join('')}
+  ${S.shafts.length<8?`<label class="photo" for="sh" style="min-height:150px;font-size:19px">📷<br>${S.shafts.length?'עוד שוחה':'תמונת שוחה'}<input type="file" id="sh" accept="image/*" capture="environment"></label>`:''}
+ </div>
+ ${[['open','סרטון פתיחת גוב'],['close','סרטון סגירת גוב']].map(([k,t])=>`<label>${t} <span style="font-weight:400;color:var(--mute)">(חובה, עד 15 שניות)</span></label>
+ <label class="photo" for="v_${k}" style="min-height:100px;font-size:20px;border-color:var(--mute)">${S.vids[k]?`<video src="${S.vids[k]}" controls playsinline style="width:100%;max-height:240px"></video>`:'🎥 צלם סרטון'}<input type="file" id="v_${k}" data-vid="${k}" accept="video/*" capture="environment"></label>
+ ${S.vidErr[k]?`<p style="color:#c62828;font-weight:800;text-align:center;margin:8px 0 0">${esc(S.vidErr[k])}</p>`:''}
+ ${S.vids[k]?`<button class="ghost" data-rmvid="${k}" style="margin-top:8px;min-height:48px;font-size:16px">מחק סרטון</button>`:''}`).join('')}
+ <button class="big" id="okPhotos" ${S.photos[0]&&S.photos[1]&&S.shafts.length&&S.vids.open&&S.vids.close?'':'disabled'} style="margin-top:18px">המשך ←</button>
+ ${S.photos[0]&&S.photos[1]&&S.shafts.length&&S.vids.open&&S.vids.close?'':'<p class="note" style="margin-top:4px">צריך תמונה של שני הקצוות, לפחות תמונת שוחה אחת, וסרטון פתיחה וסרטון סגירה</p>'}`,
+sum:()=>`
+ <button class="back" data-b="photos">→ חזרה</button>
+ <h1>הכול נכון?</h1>
+ <div class="row"><span>שם</span><b>${esc(S.tech)}</b></div>
+ <div class="row"><span>צוות</span><b>${esc(S.team)}</b></div>
+ <div class="row"><span>תאריך</span><b>${heDate(S.date)}</b></div>
+ <div class="row"><span>פרויקט</span><b>${esc(S.project)}</b></div>
+ <div class="row"><span>מספר כבל</span><b>${esc(R().hdr.cable)}</b></div>
+ ${S.addr?`<div class="row"><span>כתובת</span><b>${esc(S.addr)}</b></div>`:''}
+ <div style="margin-top:14px">${drumList()}</div>
+ <div class="row"><span>סה״כ כבל</span><b>${totalLen()} מטר</b></div>
+ <div class="row"><span>שרטוט גובים</span><b>${R().govs.length-missing()} מתוך ${R().govs.length} גובים עם מידות</b></div>
+ <div class="sheetbox" style="margin:10px 0"><img id="sheetImg" src="${S.sheet}" alt="שרטוט מסלול הכבל"></div>
+ <div class="row"><span>קצה א · גוב ${esc(endGov(0))}</span>${locRow(0)}</div>
+ <div class="row"><span>קצה ב · גוב ${esc(endGov(1))}</span>${locRow(1)}</div>
+ <div class="row"><span>תמונות קצוות</span><b>2 ✓</b></div>
+ <div class="row"><span>תמונות שוחה</span><b>${S.shafts.length} ✓</b></div>
+ <div class="row"><span>סרטונים</span><b>פתיחה ✓ · סגירה ✓</b></div>
+ <button class="big" id="send" style="margin-top:22px;background:var(--ok);color:#fff;box-shadow:0 6px 0 #146b39">שלח דיווח ✓</button>`,
+done:()=>{const l=LOG[LOG.length-1];return`
+ <div class="done"><div class="check"><svg width="80" height="80" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <h1>נשלח!</h1><p class="sub">לקח לך ${l.sec} שניות</p>
+ <button class="big" id="again">דיווח נוסף</button>
+ <button class="ghost" data-b="home">למסך הבית</button>
+ <p class="note">בגרסת הניסיון הדיווח נשמר רק בטלפון הזה ולא נשלח לשום מקום</p></div>`},
+pilot:()=>{
+ const n=LOG.length,avg=n?Math.round(LOG.reduce((a,l)=>a+l.sec,0)/n):0,stuck=LOG.filter(l=>l.backs>2||l.sec>180).length;
+ return`<button class="back" data-b="home">→ חזרה</button>
+ <h1>תוצאות הפיילוט</h1><p class="sub">מה שנמדד בכל דיווח בטלפון הזה</p>
+ <div class="kpis"><div><b>${n}</b><span>דיווחים</span></div><div><b>${avg}</b><span>שניות בממוצע</span></div><div><b>${stuck}</b><span>התקשו*</span></div></div>
+ ${n?`<div class="scroll"><table><tr><th>שם</th><th>צוות</th><th>זמן</th><th>חזרות</th><th>סרטונים (שנ׳)</th><th>פרויקט</th><th>כבל</th><th>תופים</th></tr>${LOG.slice().reverse().map(l=>`<tr><td>${esc(l.tech)}</td><td>${esc(l.team??'')}</td><td>${l.sec} שנ׳</td><td>${l.backs}</td><td>${esc(l.vl??'')}</td><td>${esc(l.project)}</td><td>${esc(l.cable)}</td><td>${esc(l.items)}</td></tr>`).join('')}</table></div>`:'<p class="sub">עוד אין דיווחים</p>'}
+ <p class="note">* התקשה = יותר משלוש דקות או יותר משתי חזרות אחורה</p>
+ ${n?'<button class="ghost" id="copy" style="margin-top:14px">העתק תוצאות</button><button class="ghost" id="clear" style="margin-top:10px;color:#c62828">מחק תוצאות</button>':''}`}
+};
+
+function draw(){$('app').innerHTML=V[S.step]();prog();$('pl').style.display=S.step==='home'?'':'none';if(S.step==='sheet'||S.step==='sum')drawSheet()}
+async function drawSheet(){
+ try{await document.fonts?.ready}catch(e){}
+ const r=R(),g=r.govs,h=r.hdr,C=7,rows=Math.ceil(g.length/C),W=1600,H=330+rows*170+70;
+ const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);
+ x.strokeStyle='#555';x.lineWidth=2;x.strokeRect(60,32,1500,200);
+ x.direction='rtl';x.textAlign='right';x.fillStyle='#111';x.font='400 19px Rubik, Arial';
+ [[1480,[['קוד קו בזק',h.code],['אורך תוואי',routeLen()],['אורך כללי',h.total],['אורך כללי לאחר השחלה',totalLen()],['מספר תוף',S.drums.map(d=>d.drum).join(', ')]]],
+  [1180,[['כתובת צד א',h.a],['כתובת צד ב',h.b],['שם מתכנן',h.planner]]],
+  [760,[['שם מפקח',h.sup],['שם רחוב',h.street||S.addr],['קבלן מבצע',h.contractor],['תאריך ביצוע',heDate(S.date)]]],
+  [400,[['מספר כבל',h.cable],['סוג כבל',h.type],['גודל כבל',h.size],['עיר',h.city]]]
+ ].forEach(([cx,L])=>L.forEach(([l,v],k)=>x.fillText(l+': '+(v??''),cx,(L.length>4?72:82)+k*(L.length>4?35:38))));
+ const pos=k=>{const rr=Math.floor(k/C),i=k%C,col=rr%2?i:C-1-i;return{cx:195+col*206,y:300+rr*170,rr,col}};
+ x.strokeStyle='#111';x.lineWidth=2.5;x.textAlign='center';x.font='400 17px Rubik, Arial';
+ for(let k=1;k<g.length;k++){const p=pos(k-1),q=pos(k);
+  const dim=g[k].skip||g[k-1].skip;x.setLineDash(dim?[8,6]:[]);x.strokeStyle=dim?'#aaa':'#111';
+  x.beginPath();x.moveTo(p.cx,p.y+33);x.lineTo(q.cx,q.y+33);x.stroke();x.setLineDash([]);
+  x.fillStyle=dim?'#aaa':'#222';
+  if(p.rr===q.rr)x.fillText(g[k].d,(p.cx+q.cx)/2,p.y+22);else x.fillText(g[k].d,p.cx-60,p.y+125);
+ }
+ g.forEach((v,k)=>{const p=pos(k);
+  x.fillStyle='#fff';x.fillRect(p.cx-49,p.y,98,66);
+  x.strokeStyle=v.skip?'#999':v.added?'#ff6a13':'#1f5fd1';x.lineWidth=2.5;x.setLineDash(v.skip?[7,5]:[]);x.strokeRect(p.cx-49,p.y,98,66);x.setLineDash([]);
+  if(v.skip){x.fillStyle='#888';x.font='500 16px Rubik, Arial';x.fillText('לא בוצע',p.cx,p.y+40)}
+  const nums=[v.a,v.b].filter(t=>t!=='').map(Number).sort((a,b)=>b-a);
+  x.fillStyle='#111';x.font='500 24px Rubik, Arial';
+  if(v.skip){}else if(nums.length===2){x.fillText(nums[0],p.cx,p.y+28);x.fillText(nums[1],p.cx,p.y+56)}
+  else if(nums.length===1)x.fillText(nums[0],p.cx,p.y+42);
+  x.fillStyle='#333';x.font='400 17px Rubik, Arial';x.fillText(v.n,p.cx,p.y+90);
+  x.fillStyle='#666';x.font='400 15px Rubik, Arial';x.fillText(v.added?'נוסף בשטח':'גוב בזק',p.cx,p.y+115);
+ });
+ x.fillStyle='#333';x.font='400 17px Rubik, Arial';
+ if(g.some(v=>v.skip||v.added)){x.fillStyle='#777';x.font='400 15px Rubik, Arial';x.fillText('מסגרת כתומה = גוב שנוסף בשטח · מסגרת מקווקוות = לא בוצע',W/2,H-50);x.fillStyle='#333';x.font='400 17px Rubik, Arial'}
+ x.fillText('מידות סופיות לאחר ביצוע · מולא ע״י '+S.tech+' · '+S.team+' · '+heDate(S.date)+S.locs.map((l,i)=>l?' · קצה '+(i?'ב':'א')+' גוב '+endGov(i)+' '+l.lat+', '+l.lng:'').join(''),W/2,H-22);
+ S.sheet=c.toDataURL('image/jpeg',.9);
+ const im=$('sheetImg');if(im)im.src=S.sheet;
+}
+function grabLoc(i){
+ const re=()=>{if(['sum','photos','sheet'].includes(S.step))draw()};
+ const done=()=>{S.locErr[i]='x';re()};
+ try{if(!navigator.geolocation)return done();
+  navigator.geolocation.getCurrentPosition(p=>{S.locs[i]={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6)};S.locErr[i]='';re()},done,{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+ }catch(e){done()}
+}
+const endGov=i=>{const g=live();return g.length?(g[i?g.length-1:0].n||'—'):'—'};
+const locRow=i=>S.locs[i]?`<b><span dir="ltr">${S.locs[i].lat}, ${S.locs[i].lng}</span><br><a href="https://waze.com/ul?ll=${S.locs[i].lat},${S.locs[i].lng}&navigate=yes" target="_blank" rel="noopener">Waze</a> · <a href="https://www.google.com/maps?q=${S.locs[i].lat},${S.locs[i].lng}" target="_blank" rel="noopener">מפות</a></b>`:`<b style="color:var(--mute);font-weight:400">${S.locErr[i]?'לא זמין בגרסת הניסיון':'מאתר…'}</b>`;
+function keep(f){const y=window.scrollY;f();window.scrollTo(0,y)}
+function bad(id){$(id).style.borderColor='#c62828';$(id).focus()}
+function takeDrum(){
+ const d=$('drum').value.trim();S.drum=d;
+ if(!d&&!S.len)return true;
+ if(!d){bad('drum');return false}
+ if(S.len<=0){$('q').parentElement.style.borderColor='#c62828';return false}
+ S.drums.push({drum:d,len:S.len});S.drum='';S.len=0;return true;
+}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.b){back(t.dataset.b);return}
+ if(t.dataset.skip!=null){const v=R().govs[+t.dataset.skip];v.skip=!v.skip;keep(draw);return}
+ if(t.dataset.addg!=null){R().govs.splice(+t.dataset.addg,0,{n:'',d:'',a:'',b:'',added:true});keep(draw);setTimeout(()=>$('n_'+t.dataset.addg)?.focus(),0);return}
+ if(t.dataset.rmg!=null){R().govs.splice(+t.dataset.rmg,1);keep(draw);return}
+ if(t.dataset.rmshaft!=null){S.shafts.splice(+t.dataset.rmshaft,1);draw();return}
+ if(t.dataset.rmvid){S.vids[t.dataset.rmvid]='';S.vidErr[t.dataset.rmvid]='';draw();return}
+ if(t.dataset.del!=null){S.drum=$('drum')?.value||S.drum;S.drums.splice(+t.dataset.del,1);draw();return}
+ if(t.dataset.d){const d=+t.dataset.d;if(d<0)S.fixes++;S.len=Math.max(0,S.len+d);$('q').value=S.len;return}
+ switch(t.id){
+  case'pl':go('pilot');break;
+  case'start':S.tech=$('tech').value.trim();if(!S.tech){bad('tech');return}
+   try{localStorage.setItem('pilotTech',S.tech)}catch(x){}
+   Object.assign(S,blank());go('info');break;
+  case'okInfo':S.team=$('team').value.trim();if(!S.team){bad('team');return}try{localStorage.setItem('pilotTeam',S.team)}catch(x){}S.date=$('date').value;S.project=$('project').value.trim();S.addr=$('addr').value.trim();
+   if(!S.date){bad('date');return}if(!S.project){bad('project');return}go('cable');break;
+  case'addDrum':R().hdr.cable=$('cab').value.trim();if(takeDrum())draw();break;
+  case'okCable':R().hdr.cable=$('cab').value.trim();if(!R().hdr.cable){bad('cab');return}if(!takeDrum())return;if(!S.drums.length){bad('drum');return}go('route');break;
+  case'toSheet':{const g=R().govs,bn=g.findIndex(v=>v.added&&!v.skip&&!v.n);if(bn>=0){bad('n_'+bn);return}
+   const L=g.map((v,k)=>k).filter(k=>!g[k].skip),f=L.filter(k=>filled(g[k]));
+   if(f.length){const first=f[0],last=f[f.length-1],ends=L.filter(k=>(k<first||k>last)&&!filled(g[k]));if(ends.length){S.ask=ends;draw();return}}
+   go('sheet');break}
+  case'askSkip':S.ask.forEach(k=>R().govs[k].skip=true);S.ask=null;go('sheet');break;
+  case'askKeep':S.ask=null;go('sheet');break;
+  case'askBack':S.ask=null;draw();break;
+  case'sample':R().govs.forEach(v=>{const p=PLAN.find(x=>x[0]===v.n);if(p&&!v.added){v.a=String(p[2]);v.b=String(p[3])}});keep(draw);break;
+  case'okSheet':go('photos');break;
+  case'okPhotos':go('sum');break;
+  case'send':LOG.push({team:S.team,vl:(S.vidLen.open??'?')+'/'+(S.vidLen.close??'?'),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>`${d.drum}: ${d.len} מ׳`).join(' · '),at:new Date().toLocaleString('he-IL')});saveLog();go('done');break;
+  case'again':Object.assign(S,blank());go('info');break;
+  case'copy':{const txt=LOG.map(l=>`${l.tech}\t${l.sec} שניות\t${l.backs} חזרות\t${l.project}\t${l.items}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>t.textContent='הועתק ✓',()=>t.textContent='לא הצליח להעתיק');break}
+  case'clear':if(t.dataset.sure){LOG=[];saveLog();draw()}else{t.dataset.sure=1;t.textContent='למחוק? לחץ שוב'}break;
+ }
+});
+document.addEventListener('input',e=>{
+ const gm=/^([abdn])_(\d+)$/.exec(e.target.id);
+ if(gm){const v=e.target.value.replace(/\D/g,''),k=+gm[2],g=R().govs;e.target.value=v;g[k][gm[1]]=v;e.target.style.borderColor='';
+  $('row_'+k).classList.toggle('ok',filled(g[k]));
+  const L=live(),d=L.filter(filled).length;$('gcount').textContent=d;$('gbar').style.width=(L.length?Math.round(d/L.length*100):0)+'%';return}
+ if(e.target.id==='q'){const v=parseInt(e.target.value.replace(/\D/g,''))||0;if(v<S.len)S.fixes++;S.len=v}
+});
+document.addEventListener('change',e=>{
+ const f=e.target.files?.[0];if(!f)return;
+ if(e.target.dataset.ph!=null)grabLoc(+e.target.dataset.ph);
+ if(e.target.dataset.ph!=null){const i=+e.target.dataset.ph,r=new FileReader();r.onload=()=>{S.photos[i]=r.result;draw()};r.readAsDataURL(f)}
+ if(e.target.id==='sh'){const r=new FileReader();r.onload=()=>{S.shafts.push(r.result);draw()};r.readAsDataURL(f)}
+ if(e.target.dataset.vid){const k=e.target.dataset.vid,url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
+  v.onloadedmetadata=()=>{if(v.duration>15.5){URL.revokeObjectURL(url);S.vids[k]='';S.vidErr[k]='הסרטון ארוך מ־15 שניות ולא נשמר. צלם שוב, קצר יותר.'}else{S.vids[k]=url;S.vidLen[k]=Math.round(v.duration);S.vidErr[k]=''}draw()};
+  v.onerror=()=>{S.vids[k]=url;S.vidErr[k]='';draw()};v.src=url}
+});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='q')$('okCable').click();const m=/^([abdn])_(\d+)$/.exec(id);if(m){e.preventDefault();const k=+m[2];let nx=m[1]==='d'||m[1]==='n'?'a_'+k:m[1]==='a'?'b_'+k:null;if(!nx){let j=k+1;while(R().govs[j]?.skip)j++;nx=R().govs[j]?.added&&!R().govs[j].n?'n_'+j:'a_'+j}($(nx)||$('toSheet')).focus()}});
+
+const h=window.claude?.hot;
+h?.snapshot(()=>({...S,photos:[],shafts:[],vids:{open:'',close:''},sheet:''}));
+const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(!S.vids)S.vids={open:'',close:''};if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.shafts?.length&&S.vids?.open&&S.vids?.close))S.step='photos';draw()};
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
