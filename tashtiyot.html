@@ -181,8 +181,8 @@ cable:()=>`
  ${S.drums.length?`<div style="margin-bottom:6px">${drumList()}</div><p class="sub" style="margin:4px 0 10px">אפשר להוסיף עוד תוף:</p>`:''}
  <label for="cab">מספר כבל</label>
  <input class="f" id="cab" value="${esc(R().hdr.cable)}" inputmode="numeric" placeholder="מספר הכבל" autocomplete="off" dir="ltr" style="text-align:right">
- <label for="drum">מספר תוף</label>
- <input class="f" id="drum" value="${esc(S.drum)}" inputmode="text" placeholder="המספר שעל התוף" autocomplete="off" dir="ltr" style="text-align:right">
+ <label for="drum">מספר תוף <span style="font-weight:400;color:var(--mute)">(אותיות באנגלית וספרות)</span></label>
+ <input class="f" id="drum" value="${esc(S.drum)}" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="למשל AB12345" autocomplete="off" dir="ltr" style="text-align:right">
  <p class="hint" style="text-align:right">את אורך הכבל לא צריך להקליד – האפליקציה מחשבת אותו לבד מהמספרים שעל הכבל בגובים.</p>
  <button class="ghost" id="addDrum" style="margin-top:16px">+ הוסף תוף נוסף</button>
  <button class="big" id="okCable" style="margin-top:12px">המשך ←</button>`,
@@ -386,6 +386,7 @@ document.addEventListener('input',e=>{
  if(gm){const v=e.target.value.replace(/\D/g,''),k=+gm[2],g=R().govs;e.target.value=v;g[k][gm[1]]=v;e.target.style.borderColor='';
   $('row_'+k).classList.toggle('ok',filled(g[k]));
   const L=live(),d=L.filter(filled).length;$('gcount').textContent=d;$('glen').textContent=totalLen();$('gbar').style.width=(L.length?Math.round(d/L.length*100):0)+'%';return}
+ if(e.target.id==='drum'){const el=e.target,v=el.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(v!==el.value){el.value=v}S.drum=v;return}
  if(e.target.id==='q'){const v=parseInt(e.target.value.replace(/\D/g,''))||0;if(v<S.len)S.fixes++;S.len=v}
 });
 document.addEventListener('change',e=>{
