@@ -121,6 +121,9 @@ th{background:var(--asph);color:#fff;font-weight:600}
 .gvb.on{border-style:solid;border-color:var(--ok);background:light-dark(#eefaf2,#122a1c)}
 .gvb input{display:none}
 .gverr{grid-column:1/-1;color:#c62828;font-weight:800;font-size:15px;margin:4px 0 0}
+.gact .gl{color:#1f5fd1;text-decoration:none;font-weight:800}
+.gact .gl.on{color:var(--ok)}
+.glt{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute);text-align:right}
 .pilotlink{position:absolute;top:22px;left:16px;background:var(--hv2);color:#1a1300;font-size:14px;font-weight:800;border-radius:30px;padding:0 14px;min-height:40px}
 </style>
 <div class="wrap">
@@ -213,7 +216,8 @@ route:()=>{const g=R().govs,L=live(),done=L.filter(filled).length;return`
    <div class="gid"><small>${v.added?'גוב שנוסף בשטח':'גוב '+(k+1)}</small>${v.added?`<input class="f" id="n_${k}" inputmode="numeric" value="${esc(v.n)}" placeholder="מספר גוב" style="padding:8px;font-size:18px">`:esc(v.n)}</div>
    <div><label for="a_${k}">כניסה</label><input class="f num" id="a_${k}" inputmode="numeric" value="${esc(v.a)}" ${v.skip?'disabled':''}></div>
    <div><label for="b_${k}">יציאה</label><input class="f num" id="b_${k}" inputmode="numeric" value="${esc(v.b)}" ${v.skip?'disabled':''}></div>
-   <div class="gact">${v.skip?'':`<button class="wk${v.worked?' on':''}" data-wk="${k}">🎥 ${v.worked?'עבדנו בגוב הזה ✓':'עבדנו בגוב הזה'}</button>`}${v.added?`<button data-rmg="${k}">מחק גוב</button>`:`<button data-skip="${k}">${v.skip?'↩ החזר – בוצע':'לא בוצע'}</button>`}</div>
+   <div class="gact">${v.skip?'':`<button class="gl${v.loc?' on':''}" data-gl="${k}">📍 ${v.loc?'מיקום ✓':v.lbusy?'מאתר…':'שלח מיקום'}</button>`}${v.skip?'':`<button class="wk${v.worked?' on':''}" data-wk="${k}">🎥 ${v.worked?'עבדנו בגוב הזה ✓':'עבדנו בגוב הזה'}</button>`}${v.added?`<button data-rmg="${k}">מחק גוב</button>`:`<button data-skip="${k}">${v.skip?'↩ החזר – בוצע':'לא בוצע'}</button>`}</div>
+   ${v.loc&&!v.skip?`<p class="glt" dir="ltr">${v.loc.lat}, ${v.loc.lng}</p>`:v.lerr&&!v.skip?`<p class="gverr">לא הצליח לקבל מיקום – בדוק שה־GPS דולק ונסה שוב</p>`:''}
    ${v.worked&&!v.skip?`<div class="gv">${[['o','פתיחה'],['c','סגירה']].map(([t,l])=>`<label class="gvb${v['v'+t]?' on':''}" for="gv_${t}_${k}">${v['v'+t]?'✓ ':'🎥 '}${l}${v['v'+t]&&v['l'+t]!=null?` · ${v['l'+t]} שנ׳`:''}<input type="file" id="gv_${t}_${k}" data-gv="${t}" data-gk="${k}" accept="video/*" capture="environment"></label>`).join('')}</div>${v.verr?`<p class="gverr">${esc(v.verr)}</p>`:''}`:''}
   </div>
   <button class="addg" data-addg="${k+1}">+ הוסף גוב כאן</button>`).join('')}</div>
@@ -263,6 +267,7 @@ sum:()=>`
  <div class="row"><span>קצה ב · גוב ${esc(endGov(1))}</span>${locRow(1)}</div>
  <div class="row"><span>תמונות קצוות</span><b>2 ✓</b></div>
  <div class="row"><span>תמונות שוחה</span><b>${S.shafts.length||'אין'}</b></div>
+ ${live().some(g=>g.loc)?`<div class="row"><span>מיקומי גובים</span><b>${live().filter(g=>g.loc).map(g=>esc(g.n)).join(', ')}</b></div>`:''}
  <div class="row"><span>סרטוני פתיחה וסגירה</span><b>${worked().length} גובים: ${worked().map(g=>esc(g.n)).join(', ')}</b></div>
  <button class="big" id="send" style="margin-top:22px;background:var(--ok);color:#fff;box-shadow:0 6px 0 #146b39">שלח דיווח ✓</button>`,
 done:()=>{const l=LOG[LOG.length-1];return`
@@ -314,10 +319,11 @@ async function drawSheet(){
   else if(nums.length===1)x.fillText(nums[0],p.cx,p.y+42);
   x.fillStyle='#333';x.font='400 17px Rubik, Arial';x.fillText(v.n,p.cx,p.y+90);
   x.fillStyle='#666';x.font='400 15px Rubik, Arial';x.fillText(v.added?'נוסף בשטח':'גוב בזק',p.cx,p.y+115);
+  if(v.loc&&!v.skip){x.fillStyle='#1f5fd1';x.beginPath();x.arc(p.cx-44,p.y-8,7,Math.PI,0);x.lineTo(p.cx-44,p.y+6);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(p.cx-44,p.y-8,2.5,0,7);x.fill()}
   if(v.worked&&!v.skip){x.fillStyle='#ff6a13';x.beginPath();x.roundRect?x.roundRect(p.cx+30,p.y-12,22,16,3):x.rect(p.cx+30,p.y-12,22,16);x.fill();x.beginPath();x.moveTo(p.cx+52,p.y-4);x.lineTo(p.cx+62,p.y-11);x.lineTo(p.cx+62,p.y+3);x.closePath();x.fill()}
  });
  x.fillStyle='#333';x.font='400 17px Rubik, Arial';
- {x.fillStyle='#777';x.font='400 15px Rubik, Arial';x.fillText(['מצלמה כתומה = תיעוד פתיחה וסגירה'].concat(g.some(v=>v.added)?['מסגרת כתומה = גוב שנוסף בשטח']:[],g.some(v=>v.skip)?['מסגרת מקווקוות = לא בוצע']:[]).join(' · '),W/2,H-50);x.fillStyle='#333';x.font='400 17px Rubik, Arial'}
+ {x.fillStyle='#777';x.font='400 15px Rubik, Arial';x.fillText(['מצלמה כתומה = תיעוד פתיחה וסגירה'].concat(g.some(v=>v.loc&&!v.skip)?['סיכה כחולה = נשלח מיקום']:[],g.some(v=>v.added)?['מסגרת כתומה = גוב שנוסף בשטח']:[],g.some(v=>v.skip)?['מסגרת מקווקוות = לא בוצע']:[]).join(' · '),W/2,H-50);x.fillStyle='#333';x.font='400 17px Rubik, Arial'}
  x.fillText('מידות סופיות לאחר ביצוע · '+S.team+' · '+heDate(S.date)+S.locs.map((l,i)=>l?' · קצה '+(i?'ב':'א')+' גוב '+endGov(i)+' '+l.lat+', '+l.lng:'').join(''),W/2,H-22);
  S.sheet=c.toDataURL('image/jpeg',.9);
  const im=$('sheetImg');if(im)im.src=S.sheet;
@@ -338,7 +344,7 @@ function waText(){
   `אורך כללי (מתכנן): ${R().hdr.total} מ׳`,`אורך כללי לאחר השחלה: ${totalLen()} מ׳`,`אורך תוואי: ${routeLen()} מ׳`,
   `גובים עם מידות: ${L.length-missing()} מתוך ${L.length}`+(R().govs.some(g=>g.skip)?` · לא בוצעו: ${R().govs.filter(g=>g.skip).length}`:'')+(R().govs.some(g=>g.added)?` · נוספו בשטח: ${R().govs.filter(g=>g.added).length}`:''),
   `סרטוני פתיחה וסגירה: ${worked().map(g=>g.n).join(', ')}`,
-  e(0),e(1)].join('\n');
+  e(0),e(1)].concat(live().filter(g=>g.loc).map(g=>`גוב ${g.n}: ${g.loc.lat}, ${g.loc.lng}\nhttps://www.google.com/maps?q=${g.loc.lat},${g.loc.lng}`)).join('\n');
 }
 function dataUrlFile(u,name){const [h,b]=u.split(','),bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new File([a],name,{type:h.slice(5,h.indexOf(';'))})}
 function ren(f,base){const ext=(f.name.match(/\.[a-z0-9]+$/i)||[''])[0]||(f.type.startsWith('video')?'.mp4':'.jpg');return new File([f],base+ext,{type:f.type})}
@@ -370,6 +376,10 @@ document.addEventListener('click',e=>{
  if(t.dataset.rmg!=null){R().govs.splice(+t.dataset.rmg,1);keep(draw);return}
  if(t.dataset.loc!=null){const i=+t.dataset.loc;S.locBusy=S.locBusy||[];S.locBusy[i]=1;S.locErr[i]='';draw();grabLoc(i);return}
  if(t.dataset.rmshaft!=null){S.shafts.splice(+t.dataset.rmshaft,1);FILES.shafts.splice(+t.dataset.rmshaft,1);draw();return}
+ if(t.dataset.gl!=null){const v=R().govs[+t.dataset.gl];v.lbusy=1;v.lerr='';keep(draw);
+  const fin=()=>{v.lbusy=0;if(S.step==='route')keep(draw)};
+  try{navigator.geolocation.getCurrentPosition(p=>{v.loc={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6)};fin()},()=>{v.lerr=1;fin()},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}catch(x){v.lerr=1;fin()}
+  return}
  if(t.dataset.wk!=null){const v=R().govs[+t.dataset.wk];v.worked=!v.worked;if(!v.worked){v.vo=v.vc='';v.verr='';delete FILES.gv[gid(v)]}keep(draw);return}
  if(t.dataset.del!=null){S.drum=$('drum')?.value||S.drum;S.drums.splice(+t.dataset.del,1);draw();return}
  if(t.dataset.d){const d=+t.dataset.d;if(d<0)S.fixes++;S.len=Math.max(0,S.len+d);$('q').value=S.len;return}
