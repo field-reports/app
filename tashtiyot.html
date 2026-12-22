@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>פיילוט תשתיות</title>
-<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואם צריך גם שוחות, וסרטון פתיחת גוב וסרטון סגירת גוב, חובה, עד 15 שניות כל אחד, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; בכפתור ׳שמור מיקום׳ נשמר הנ״צ של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
+<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואם צריך גם שוחות, ובכל גוב שעבדו בו מצלמים סרטון פתיחה וסרטון סגירה של עד 10 שניות, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; בכפתור ׳שמור מיקום׳ נשמר הנ״צ של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -113,6 +113,14 @@ th{background:var(--asph);color:#fff;font-weight:600}
 .locb{width:100%;min-height:56px;border-radius:16px;background:var(--asph);color:#fff;font-size:17px;font-weight:800}
 .locb.on{background:var(--ok)}
 .locs{margin:4px 0 0;font-size:13px;color:var(--mute);text-align:center}
+.gact{gap:14px;flex-wrap:wrap}
+.gact .wk{color:var(--hv);text-decoration:none;font-weight:800}
+.gact .wk.on{color:var(--ok)}
+.gv{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gvb{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;border:3px dashed var(--hv);font-weight:800;font-size:17px;margin:0;color:var(--ink);cursor:pointer}
+.gvb.on{border-style:solid;border-color:var(--ok);background:light-dark(#eefaf2,#122a1c)}
+.gvb input{display:none}
+.gverr{grid-column:1/-1;color:#c62828;font-weight:800;font-size:15px;margin:4px 0 0}
 .pilotlink{position:absolute;top:22px;left:16px;background:var(--hv2);color:#1a1300;font-size:14px;font-weight:800;border-radius:30px;padding:0 14px;min-height:40px}
 </style>
 <div class="wrap">
@@ -135,18 +143,21 @@ const heDate=s=>s?s.split('-').reverse().join('/'):'';
 // מסלול לדוגמה – מתוך הדוח ששלחת (מה שהמתכנן נותן: מספרי גובים ומרחקים)
 const HDR={code:'991226802',total:'2105',a:'בית שמש שדרות יגאל אלון 555',b:'בית שמש בן צבי 15',planner:'אר גמן',sup:'',street:'',contractor:'תייקום',cable:'10611',type:'שחור פס לבן',size:'144',project:'ציר בית שמש-מסמייה'};
 const PLAN=[['198504',0,1,20],['198345',73,106,122],['202133',108,237,257],['192132',86,344,364],['192131',47,'',''],['162130',49,'',''],['162129',44,508,528],['172128',43,575,588],['162127',76,'',''],['182126',48,617,637],['182125',85,825,845],['162185',58,904,924],['142186',99,1037,1057],['182187',100,1163,1183],['152188',12,1198,1218],['197538',82,1301,1321],['172189',44,1370,1390],['177799',24,1416,1436],['182202',62,1505,1525],['202201',75,1603,1623],['172192',31,1666,1686],['182193',60,1734,1754],['172194',18,1780,1800],['202195',71,1875,1895],['172196',49,1943,1963],['182197',66,2034,2054],['152198',29,2085,2105]];
-const newRoute=()=>({hdr:{...HDR},govs:PLAN.map(([n,d])=>({n,d,a:'',b:''}))});
+const newRoute=()=>({hdr:{...HDR},govs:PLAN.map(([n,d],k)=>({id:'p'+k,n,d,a:'',b:''}))});
 const blank=()=>({date:today(),project:HDR.project,city:'',addr:'',drums:[],drum:'',len:0,locs:[null,null],locBusy:[0,0],locErr:['',''],photos:[],shafts:[],vids:{open:'',close:''},vidErr:{},vidLen:{},route:newRoute(),gi:0,sheet:'',t0:Date.now(),backs:0,fixes:0});
 const R=()=>S.route;
 const live=()=>R().govs.filter(g=>!g.skip);
+const gid=v=>v.id||(v.id='x'+Math.random().toString(36).slice(2));
+const worked=()=>live().filter(g=>g.worked);
+const vidsOk=g=>g.vo&&g.vc;
 const filled=g=>g.a!==''&&g.b!=='';
 const routeLen=()=>{let t=0,seen=false;R().govs.forEach(g=>{if(g.skip)return;if(seen)t+=(+g.d||0);seen=true});return t};
 const cableLen=()=>Math.max(0,...R().govs.flatMap(g=>[+g.a||0,+g.b||0]));
 const missing=()=>live().filter(g=>!filled(g)).length;
 let S={step:'home',tech:'',team:'',...blank()};
 let LOG=[];
-const FILES={ends:[],shafts:[],vids:{}};
-const resetFiles=()=>{FILES.ends=[];FILES.shafts=[];FILES.vids={}};
+const FILES={ends:[],shafts:[],gv:{}};
+const resetFiles=()=>{FILES.ends=[];FILES.shafts=[];FILES.gv={}};
 try{LOG=JSON.parse(localStorage.getItem('pilotLog')||'[]');S.tech=localStorage.getItem('pilotTech')||'';S.team=localStorage.getItem('pilotTeam')||''}catch(e){}
 const saveLog=()=>{try{localStorage.setItem('pilotLog',JSON.stringify(LOG))}catch(e){}};
 const STEPS=['info','cable','route','sheet','photos','sum'];
@@ -202,9 +213,11 @@ route:()=>{const g=R().govs,L=live(),done=L.filter(filled).length;return`
    <div class="gid"><small>${v.added?'גוב שנוסף בשטח':'גוב '+(k+1)}</small>${v.added?`<input class="f" id="n_${k}" inputmode="numeric" value="${esc(v.n)}" placeholder="מספר גוב" style="padding:8px;font-size:18px">`:esc(v.n)}</div>
    <div><label for="a_${k}">כניסה</label><input class="f num" id="a_${k}" inputmode="numeric" value="${esc(v.a)}" ${v.skip?'disabled':''}></div>
    <div><label for="b_${k}">יציאה</label><input class="f num" id="b_${k}" inputmode="numeric" value="${esc(v.b)}" ${v.skip?'disabled':''}></div>
-   <div class="gact">${v.added?`<button data-rmg="${k}">מחק גוב</button>`:`<button data-skip="${k}">${v.skip?'↩ החזר – בוצע':'לא בוצע'}</button>`}</div>
+   <div class="gact">${v.skip?'':`<button class="wk${v.worked?' on':''}" data-wk="${k}">🎥 ${v.worked?'עבדנו בגוב הזה ✓':'עבדנו בגוב הזה'}</button>`}${v.added?`<button data-rmg="${k}">מחק גוב</button>`:`<button data-skip="${k}">${v.skip?'↩ החזר – בוצע':'לא בוצע'}</button>`}</div>
+   ${v.worked&&!v.skip?`<div class="gv">${[['o','פתיחה'],['c','סגירה']].map(([t,l])=>`<label class="gvb${v['v'+t]?' on':''}" for="gv_${t}_${k}">${v['v'+t]?'✓ ':'🎥 '}${l}${v['v'+t]&&v['l'+t]!=null?` · ${v['l'+t]} שנ׳`:''}<input type="file" id="gv_${t}_${k}" data-gv="${t}" data-gk="${k}" accept="video/*" capture="environment"></label>`).join('')}</div>${v.verr?`<p class="gverr">${esc(v.verr)}</p>`:''}`:''}
   </div>
   <button class="addg" data-addg="${k+1}">+ הוסף גוב כאן</button>`).join('')}</div>
+ <p id="wkMsg" class="gverr" style="text-align:center"></p>
  <button class="big" id="toSheet" style="margin-top:18px">הצג שרטוט ←</button>
  <button class="ghost" id="sample" style="font-size:16px;min-height:48px">מלא מידות לדוגמה (לניסיון)</button>
  ${S.ask?`<div class="ask"><div><h2>${S.ask.length} גובים בלי מידות בקצה המסלול</h2><p>גובים ${S.ask.map(k=>esc(g[k].n)).join(', ')}. הם בוצעו?</p>
@@ -230,12 +243,8 @@ photos:()=>`
   ${S.shafts.map((src,k)=>`<div class="photo" style="min-height:150px;position:relative"><img src="${src}" alt="שוחה ${k+1}"><button data-rmshaft="${k}" style="position:absolute;top:6px;left:6px;background:#c62828;color:#fff;border-radius:20px;min-height:36px;padding:0 12px;font-size:14px">מחק</button></div>`).join('')}
   ${S.shafts.length<12?`<label class="photo" for="sh" style="min-height:150px;font-size:19px">📷<br>${S.shafts.length?'עוד תמונות':'תמונות שוחה'}<input type="file" id="sh" accept="image/*" multiple></label>`:''}
  </div>
- ${[['open','סרטון פתיחת גוב'],['close','סרטון סגירת גוב']].map(([k,t])=>`<label>${t} <span style="font-weight:400;color:var(--mute)">(חובה, עד 15 שניות)</span></label>
- <label class="photo" for="v_${k}" style="min-height:100px;font-size:20px;border-color:var(--mute)">${S.vids[k]?`<video src="${S.vids[k]}" controls playsinline style="width:100%;max-height:240px"></video>`:'🎥 צלם סרטון'}<input type="file" id="v_${k}" data-vid="${k}" accept="video/*" capture="environment"></label>
- ${S.vidErr[k]?`<p style="color:#c62828;font-weight:800;text-align:center;margin:8px 0 0">${esc(S.vidErr[k])}</p>`:''}
- ${S.vids[k]?`<button class="ghost" data-rmvid="${k}" style="margin-top:8px;min-height:48px;font-size:16px">מחק סרטון</button>`:''}`).join('')}
- <button class="big" id="okPhotos" ${S.photos[0]&&S.photos[1]&&S.locs[0]&&S.locs[1]&&S.vids.open&&S.vids.close?'':'disabled'} style="margin-top:18px">המשך ←</button>
- ${S.photos[0]&&S.photos[1]&&S.locs[0]&&S.locs[1]&&S.vids.open&&S.vids.close?'':'<p class="note" style="margin-top:4px">צריך תמונה ומיקום של שני הקצוות, סרטון פתיחה וסרטון סגירה</p>'}`,
+ <button class="big" id="okPhotos" ${S.photos[0]&&S.photos[1]&&S.locs[0]&&S.locs[1]?'':'disabled'} style="margin-top:18px">המשך ←</button>
+ ${S.photos[0]&&S.photos[1]&&S.locs[0]&&S.locs[1]?'':'<p class="note" style="margin-top:4px">צריך תמונה ומיקום של שני הקצוות</p>'}`,
 sum:()=>`
  <button class="back" data-b="photos">→ חזרה</button>
  <h1>הכול נכון?</h1>
@@ -254,7 +263,7 @@ sum:()=>`
  <div class="row"><span>קצה ב · גוב ${esc(endGov(1))}</span>${locRow(1)}</div>
  <div class="row"><span>תמונות קצוות</span><b>2 ✓</b></div>
  <div class="row"><span>תמונות שוחה</span><b>${S.shafts.length||'אין'}</b></div>
- <div class="row"><span>סרטונים</span><b>פתיחה ✓ · סגירה ✓</b></div>
+ <div class="row"><span>סרטוני פתיחה וסגירה</span><b>${worked().length} גובים: ${worked().map(g=>esc(g.n)).join(', ')}</b></div>
  <button class="big" id="send" style="margin-top:22px;background:var(--ok);color:#fff;box-shadow:0 6px 0 #146b39">שלח דיווח ✓</button>`,
 done:()=>{const l=LOG[LOG.length-1];return`
  <div class="done"><div class="check"><svg width="80" height="80" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -269,7 +278,7 @@ pilot:()=>{
  return`<button class="back" data-b="home">→ חזרה</button>
  <h1>תוצאות הפיילוט</h1><p class="sub">מה שנמדד בכל דיווח בטלפון הזה</p>
  <div class="kpis"><div><b>${n}</b><span>דיווחים</span></div><div><b>${avg}</b><span>שניות בממוצע</span></div><div><b>${stuck}</b><span>התקשו*</span></div></div>
- ${n?`<div class="scroll"><table><tr><th>שם</th><th>צוות</th><th>זמן</th><th>חזרות</th><th>סרטונים (שנ׳)</th><th>פרויקט</th><th>כבל</th><th>תופים</th></tr>${LOG.slice().reverse().map(l=>`<tr><td>${esc(l.tech)}</td><td>${esc(l.team??'')}</td><td>${l.sec} שנ׳</td><td>${l.backs}</td><td>${esc(l.vl??'')}</td><td>${esc(l.project)}</td><td>${esc(l.cable)}</td><td>${esc(l.items)}</td></tr>`).join('')}</table></div>`:'<p class="sub">עוד אין דיווחים</p>'}
+ ${n?`<div class="scroll"><table><tr><th>שם</th><th>צוות</th><th>זמן</th><th>חזרות</th><th>סרטונים לפי גוב (שנ׳)</th><th>פרויקט</th><th>כבל</th><th>תופים</th></tr>${LOG.slice().reverse().map(l=>`<tr><td>${esc(l.tech)}</td><td>${esc(l.team??'')}</td><td>${l.sec} שנ׳</td><td>${l.backs}</td><td>${esc(l.vl??'')}</td><td>${esc(l.project)}</td><td>${esc(l.cable)}</td><td>${esc(l.items)}</td></tr>`).join('')}</table></div>`:'<p class="sub">עוד אין דיווחים</p>'}
  <p class="note">* התקשה = יותר משלוש דקות או יותר משתי חזרות אחורה</p>
  ${n?'<button class="ghost" id="copy" style="margin-top:14px">העתק תוצאות</button><button class="ghost" id="clear" style="margin-top:10px;color:#c62828">מחק תוצאות</button>':''}`}
 };
@@ -305,9 +314,10 @@ async function drawSheet(){
   else if(nums.length===1)x.fillText(nums[0],p.cx,p.y+42);
   x.fillStyle='#333';x.font='400 17px Rubik, Arial';x.fillText(v.n,p.cx,p.y+90);
   x.fillStyle='#666';x.font='400 15px Rubik, Arial';x.fillText(v.added?'נוסף בשטח':'גוב בזק',p.cx,p.y+115);
+  if(v.worked&&!v.skip){x.fillStyle='#ff6a13';x.beginPath();x.roundRect?x.roundRect(p.cx+30,p.y-12,22,16,3):x.rect(p.cx+30,p.y-12,22,16);x.fill();x.beginPath();x.moveTo(p.cx+52,p.y-4);x.lineTo(p.cx+62,p.y-11);x.lineTo(p.cx+62,p.y+3);x.closePath();x.fill()}
  });
  x.fillStyle='#333';x.font='400 17px Rubik, Arial';
- if(g.some(v=>v.skip||v.added)){x.fillStyle='#777';x.font='400 15px Rubik, Arial';x.fillText('מסגרת כתומה = גוב שנוסף בשטח · מסגרת מקווקוות = לא בוצע',W/2,H-50);x.fillStyle='#333';x.font='400 17px Rubik, Arial'}
+ {x.fillStyle='#777';x.font='400 15px Rubik, Arial';x.fillText(['מצלמה כתומה = תיעוד פתיחה וסגירה'].concat(g.some(v=>v.added)?['מסגרת כתומה = גוב שנוסף בשטח']:[],g.some(v=>v.skip)?['מסגרת מקווקוות = לא בוצע']:[]).join(' · '),W/2,H-50);x.fillStyle='#333';x.font='400 17px Rubik, Arial'}
  x.fillText('מידות סופיות לאחר ביצוע · '+S.team+' · '+heDate(S.date)+S.locs.map((l,i)=>l?' · קצה '+(i?'ב':'א')+' גוב '+endGov(i)+' '+l.lat+', '+l.lng:'').join(''),W/2,H-22);
  S.sheet=c.toDataURL('image/jpeg',.9);
  const im=$('sheetImg');if(im)im.src=S.sheet;
@@ -327,6 +337,7 @@ function waText(){
   `מספר כבל: ${R().hdr.cable}`,`תופים: ${S.drums.map(d=>d.drum).join(', ')}`,
   `אורך כללי (מתכנן): ${R().hdr.total} מ׳`,`אורך כללי לאחר השחלה: ${totalLen()} מ׳`,`אורך תוואי: ${routeLen()} מ׳`,
   `גובים עם מידות: ${L.length-missing()} מתוך ${L.length}`+(R().govs.some(g=>g.skip)?` · לא בוצעו: ${R().govs.filter(g=>g.skip).length}`:'')+(R().govs.some(g=>g.added)?` · נוספו בשטח: ${R().govs.filter(g=>g.added).length}`:''),
+  `סרטוני פתיחה וסגירה: ${worked().map(g=>g.n).join(', ')}`,
   e(0),e(1)].join('\n');
 }
 function dataUrlFile(u,name){const [h,b]=u.split(','),bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new File([a],name,{type:h.slice(5,h.indexOf(';'))})}
@@ -336,8 +347,7 @@ async function shareWA(btn){
  if(S.sheet)files.push(dataUrlFile(S.sheet,`שרטוט כבל ${cab}.jpg`));
  FILES.ends.forEach((f,i)=>f&&files.push(ren(f,`קצה ${i?'ב':'א'} גוב ${endGov(i)}`)));
  FILES.shafts.forEach((f,i)=>files.push(ren(f,`שוחה ${i+1} כבל ${cab}`)));
- if(FILES.vids.open)files.push(ren(FILES.vids.open,`פתיחת גוב כבל ${cab}`));
- if(FILES.vids.close)files.push(ren(FILES.vids.close,`סגירת גוב כבל ${cab}`));
+ worked().forEach(g=>{const f=FILES.gv[gid(g)]||{};if(f.o)files.push(ren(f.o,`פתיחה גוב ${g.n}`));if(f.c)files.push(ren(f.c,`סגירה גוב ${g.n}`))});
  try{
   if(navigator.canShare&&files.length&&navigator.canShare({files})){await navigator.share({files,text});msg.textContent='נפתח חלון השיתוף – בחר וואטסאפ';return}
   if(navigator.share){await navigator.share({text});msg.textContent='הטלפון לא תומך בשליחת קבצים מכאן – נשלח רק הסיכום';return}
@@ -356,11 +366,11 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.dataset.b){back(t.dataset.b);return}
  if(t.dataset.skip!=null){const v=R().govs[+t.dataset.skip];v.skip=!v.skip;keep(draw);return}
- if(t.dataset.addg!=null){R().govs.splice(+t.dataset.addg,0,{n:'',d:'',a:'',b:'',added:true});keep(draw);setTimeout(()=>$('n_'+t.dataset.addg)?.focus(),0);return}
+ if(t.dataset.addg!=null){R().govs.splice(+t.dataset.addg,0,{id:'x'+Date.now(),n:'',d:'',a:'',b:'',added:true});keep(draw);setTimeout(()=>$('n_'+t.dataset.addg)?.focus(),0);return}
  if(t.dataset.rmg!=null){R().govs.splice(+t.dataset.rmg,1);keep(draw);return}
  if(t.dataset.loc!=null){const i=+t.dataset.loc;S.locBusy=S.locBusy||[];S.locBusy[i]=1;S.locErr[i]='';draw();grabLoc(i);return}
  if(t.dataset.rmshaft!=null){S.shafts.splice(+t.dataset.rmshaft,1);FILES.shafts.splice(+t.dataset.rmshaft,1);draw();return}
- if(t.dataset.rmvid){S.vids[t.dataset.rmvid]='';delete FILES.vids[t.dataset.rmvid];S.vidErr[t.dataset.rmvid]='';draw();return}
+ if(t.dataset.wk!=null){const v=R().govs[+t.dataset.wk];v.worked=!v.worked;if(!v.worked){v.vo=v.vc='';v.verr='';delete FILES.gv[gid(v)]}keep(draw);return}
  if(t.dataset.del!=null){S.drum=$('drum')?.value||S.drum;S.drums.splice(+t.dataset.del,1);draw();return}
  if(t.dataset.d){const d=+t.dataset.d;if(d<0)S.fixes++;S.len=Math.max(0,S.len+d);$('q').value=S.len;return}
  switch(t.id){
@@ -373,6 +383,8 @@ document.addEventListener('click',e=>{
   case'addDrum':R().hdr.cable=$('cab').value.trim();if(takeDrum())draw();break;
   case'okCable':R().hdr.cable=$('cab').value.trim();if(!R().hdr.cable){bad('cab');return}if(!takeDrum())return;if(!S.drums.length){bad('drum');return}go('route');break;
   case'toSheet':{const g=R().govs,bn=g.findIndex(v=>v.added&&!v.skip&&!v.n);if(bn>=0){bad('n_'+bn);return}
+   if(!worked().length){$('wkMsg').textContent='סמן ״עבדנו בגוב הזה״ בגובים שעבדתם בהם, וצלם בכל אחד פתיחה וסגירה';return}
+   const nv=g.findIndex(v=>v.worked&&!v.skip&&!vidsOk(v));if(nv>=0){$('wkMsg').textContent='חסר סרטון בגוב '+(g[nv].n||'');$('row_'+nv).scrollIntoView({block:'center'});$('row_'+nv).style.borderColor='#c62828';return}
    const any=v=>v.a!==''||v.b!=='',L=g.map((v,k)=>k).filter(k=>!g[k].skip),f=L.filter(k=>any(g[k]));
    if(f.length){const first=f[0],last=f[f.length-1],ends=L.filter(k=>(k<first||k>last)&&!any(g[k]));if(ends.length){S.ask=ends;draw();return}}
    go('sheet');break}
@@ -382,7 +394,7 @@ document.addEventListener('click',e=>{
   case'sample':R().govs.forEach(v=>{const p=PLAN.find(x=>x[0]===v.n);if(p&&!v.added){v.a=String(p[2]);v.b=String(p[3])}});keep(draw);break;
   case'okSheet':go('photos');break;
   case'okPhotos':go('sum');break;
-  case'send':LOG.push({team:S.team,vl:(S.vidLen.open??'?')+'/'+(S.vidLen.close??'?'),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>d.drum).join(' · ')+' · '+totalLen()+' מ׳',at:new Date().toLocaleString('he-IL')});saveLog();go('done');break;
+  case'send':LOG.push({team:S.team,vl:worked().map(g=>(g.lo??'?')+'/'+(g.lc??'?')).join(' '),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>d.drum).join(' · ')+' · '+totalLen()+' מ׳',at:new Date().toLocaleString('he-IL')});saveLog();go('done');break;
   case'again':Object.assign(S,blank());resetFiles();go('info');break;
   case'wa':shareWA(t);break;
   case'copy':{const txt=LOG.map(l=>`${l.tech}\t${l.sec} שניות\t${l.backs} חזרות\t${l.project}\t${l.items}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>t.textContent='הועתק ✓',()=>t.textContent='לא הצליח להעתיק');break}
@@ -402,15 +414,16 @@ document.addEventListener('change',e=>{
  const f=e.target.files?.[0];if(!f)return;
  if(e.target.dataset.ph!=null){const i=+e.target.dataset.ph,r=new FileReader();FILES.ends[i]=f;r.onload=()=>{S.photos[i]=r.result;draw()};r.readAsDataURL(f)}
  if(e.target.id==='sh'){[...e.target.files].slice(0,12-S.shafts.length).forEach(f=>{const r=new FileReader();FILES.shafts.push(f);r.onload=()=>{S.shafts.push(r.result);draw()};r.readAsDataURL(f)})}
- if(e.target.dataset.vid){const k=e.target.dataset.vid,url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
-  v.onloadedmetadata=()=>{if(v.duration>15.5){URL.revokeObjectURL(url);S.vids[k]='';S.vidErr[k]='הסרטון ארוך מ־15 שניות ולא נשמר. צלם שוב, קצר יותר.'}else{FILES.vids[k]=f;S.vids[k]=url;S.vidLen[k]=Math.round(v.duration);S.vidErr[k]=''}draw()};
-  v.onerror=()=>{FILES.vids[k]=f;S.vids[k]=url;S.vidErr[k]='';draw()};v.src=url}
+ if(e.target.dataset.gv){const t=e.target.dataset.gv,g=R().govs[+e.target.dataset.gk],id=gid(g),url=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';
+  const ok=len=>{(FILES.gv[id]=FILES.gv[id]||{})[t]=f;g['v'+t]=url;g['l'+t]=len;g.verr='';keep(draw)};
+  v.onloadedmetadata=()=>{if(v.duration>10.5){URL.revokeObjectURL(url);g['v'+t]='';g.verr='הסרטון ארוך מ־10 שניות ולא נשמר. צלם שוב, קצר יותר.';keep(draw)}else ok(Math.round(v.duration))};
+  v.onerror=()=>ok(null);v.src=url}
 });
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target.id;if(id==='drum')$('okCable').click();const m=/^([abdn])_(\d+)$/.exec(id);if(m){e.preventDefault();const k=+m[2];let nx=m[1]==='d'||m[1]==='n'?'a_'+k:m[1]==='a'?'b_'+k:null;if(!nx){let j=k+1;while(R().govs[j]?.skip)j++;nx=R().govs[j]?.added&&!R().govs[j].n?'n_'+j:'a_'+j}($(nx)||$('toSheet')).focus()}});
 
 const h=window.claude?.hot;
-h?.snapshot(()=>({...S,photos:[],shafts:[],vids:{open:'',close:''},sheet:''}));
-const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(!S.vids)S.vids={open:'',close:''};if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.vids?.open&&S.vids?.close&&S.locs?.[0]&&S.locs?.[1]))S.step='photos';draw()};
+h?.snapshot(()=>({...S,photos:[],shafts:[],sheet:'',route:{...S.route,govs:S.route.govs.map(g=>({...g,vo:'',vc:''}))}}));
+const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.locs?.[0]&&S.locs?.[1]))S.step='photos';draw()};
 h?.ready?h.ready(start):start(h?.data??{});
 }
 </script>
