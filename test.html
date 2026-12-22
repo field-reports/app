@@ -5636,7 +5636,8 @@ details.more-row[open]>summary{color:inherit}
 #pl-box .pl-acc{display:block;width:100%;min-height:40px;margin:4px 0 6px;border:0;border-radius:12px;background:#fff;color:#6d28d9;font:inherit;font-weight:900;font-size:15px;cursor:pointer}
 .plc{display:grid;grid-template-columns:38px 1fr;gap:8px;align-items:start;background:#fff;color:#111827;border-radius:13px;padding:8px 10px;margin-top:6px}
 .plc .ck{width:36px;height:36px;border-radius:50%;border:2.5px solid #7c3aed;background:#fff;color:#fff;font-size:18px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
-.plc.done .ck{background:#16a34a;border-color:#16a34a}
+.plc span.ck{cursor:default;border:0;background:#ede9fe}.dark .plc span.ck,html.dark .plc span.ck{background:#312e81}
+.plc.done .ck,.dark .plc.done .ck,html.dark .plc.done .ck{background:#16a34a;border-color:#16a34a}
 .plc.done .pl-tx{opacity:.55}.plc.done .pl-tx b{text-decoration:line-through}
 .plc .pl-tx b{display:block;font-size:15px;line-height:1.25}
 .plc .pl-tx small{display:block;color:#475569;font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -5674,13 +5675,13 @@ details.more-row[open]>summary{color:inherit}
   // דיווח שכבר נשלח/נשמר במכשיר על משימה – נחשב בוצע גם לפני שהשרת עדכן
   const usedHere = () => new Set((savedWorks || []).map(w => w && w.data && w.data.jobId).filter(Boolean));
   const isDone = (j, used) => j.status === 'done' || used.has(j.id);
-  async function toggle(j) {
-    if (act.has(j.id)) return; act.add(j.id); paint(true);
+  // 22.12: משימה נסגרת רק מדיווח שנשלח (השרת סוגר). אין יותר סימון ידני; נשאר רק ביטול של סימון ידני ישן
+  async function undo(j) {
+    if (act.has(j.id) || j.status !== 'done' || j.report_id) return; act.add(j.id); paint(true);
     try {
-      if (j.status === 'done') { if (j.report_id) throw 1; if (!(await rpc('job_plan_undo', j.id))) throw 0; j.status = 'accepted'; j.done_at = null; toast(tr('הסימון בוטל')); }
-      else { if (!(await rpc('job_plan_done', j.id))) throw 0; j.status = 'done'; j.done_at = new Date().toISOString(); j.accepted_at = j.accepted_at || j.done_at; try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} toast('✅ ' + tr('סומן כבוצע')); }
+      { if (!(await rpc('job_plan_undo', j.id))) throw 0; j.status = 'accepted'; j.done_at = null; toast(tr('הסימון בוטל')); }
       try { localStorage.setItem(LS, JSON.stringify(items)); } catch (e) {}
-    } catch (e) { toast(e === 1 ? 'המשימה נסגרה מדיווח – אי אפשר לבטל' : 'אין קליטה – נסה שוב'); }
+    } catch (e) { toast('אין קליטה – נסה שוב'); }
     act.delete(j.id); paint(true);
   }
   async function acceptAll(list) {
@@ -5732,8 +5733,9 @@ details.more-row[open]>summary{color:inherit}
         const one = j => {
           const done = isDone(j, used);
           const c = document.createElement('div'); c.className = 'plc' + (done ? ' done' : '');
-          const ck = document.createElement('button'); ck.type = 'button'; ck.className = 'ck'; ck.textContent = act.has(j.id) ? '⏳' : done ? '✓' : String(j.sort_order || ''); ck.style.color = done ? '#fff' : '#7c3aed';
-          ck.title = done ? 'בוצע' : 'סמן כבוצע'; ck.onclick = () => { if (used.has(j.id) && j.status !== 'done') return; toggle(j); };
+          const canUndo = j.status === 'done' && !j.report_id && !used.has(j.id);
+          const ck = document.createElement(canUndo ? 'button' : 'span'); if (canUndo) ck.type = 'button'; ck.className = 'ck'; ck.textContent = act.has(j.id) ? '⏳' : done ? '✓' : String(j.sort_order || ''); ck.style.color = done ? '#fff' : '#7c3aed';
+          if (canUndo) { ck.title = 'בטל סימון'; ck.onclick = () => undo(j); }
           const tx = document.createElement('div'); tx.className = 'pl-tx';
           const ad = [[j.address, j.house].filter(Boolean).join(' '), j.city].filter(Boolean).join(', ');
           const b = document.createElement('b'); b.textContent = ad || '—';
