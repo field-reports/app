@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>פיילוט תשתיות</title>
-<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואם צריך גם שוחות, ובכל גוב שעבדו בו מצלמים סרטון פתיחה וסרטון סגירה של עד 10 שניות, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; בכפתור ׳שמור מיקום׳ נשמר הנ״צ של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
+<meta name="claude:search" content="אפליקציית פיילוט בעברית לדיווח עבודות תשתיות בשטח: השחלת כבלים. הטכנאי ממלא שם, שם צוות, תאריך, פרויקט, מספר כבל, מספר תוף ואורך כבל בכפתורי פלוס ומינוס ענקיים, מצלם את שני קצוות הכבל ואם צריך גם שוחות, ובגובי הקצה מצלמים סרטון פתיחה וסרטון סגירה של עד 10 שניות; דיווח שלא הסתיים נשמר כטיוטה, ממלא מידות מטר בכל גוב לפי מסלול המתכנן ומקבל שרטוט מסלול כתמונה, ושולח; בכפתור ׳שמור מיקום׳ נשמר הנ״צ של כל אחד משני קצוות הכבל. מסך תוצאות מודד כמה זמן לקח לכל טכנאי וכמה פעמים חזר אחורה. עיצוב כתום זוהר על אספלט כהה, כמו ציוד בטיחות בשטח.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -116,6 +116,7 @@ th{background:var(--asph);color:#fff;font-weight:600}
 .gact{gap:14px;flex-wrap:wrap}
 .gact .wk{color:var(--hv);text-decoration:none;font-weight:800}
 .gact .wk.on{color:var(--ok)}
+.wkend{color:var(--hv);font-weight:800;font-size:14px;align-self:center}
 .gv{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .gvb{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;border:3px dashed var(--hv);font-weight:800;font-size:17px;margin:0;color:var(--ink);cursor:pointer}
 .gvb.on{border-style:solid;border-color:var(--ok);background:light-dark(#eefaf2,#122a1c)}
@@ -124,6 +125,11 @@ th{background:var(--asph);color:#fff;font-weight:600}
 .gact .gl{color:#1f5fd1;text-decoration:none;font-weight:800}
 .gact .gl.on{color:var(--ok)}
 .glt{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute);text-align:right}
+.dh{font-size:20px;margin:26px 0 10px}
+.draft{display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--line);border-inline-start:6px solid var(--hv2);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.dt{flex:1}.dt b{display:block;font-size:18px}.dt small{color:var(--mute);font-size:13px}
+.dres{background:var(--hv);color:#1a0d00;font-weight:800;border-radius:12px;min-height:44px;padding:0 14px}
+.ddel{background:none;color:#c62828;font-size:14px;min-height:44px;padding:0 6px}
 .pilotlink{position:absolute;top:22px;left:16px;background:var(--hv2);color:#1a1300;font-size:14px;font-weight:800;border-radius:30px;padding:0 14px;min-height:40px}
 </style>
 <div class="wrap">
@@ -151,8 +157,10 @@ const blank=()=>({date:today(),project:HDR.project,city:'',addr:'',drums:[],drum
 const R=()=>S.route;
 const live=()=>R().govs.filter(g=>!g.skip);
 const gid=v=>v.id||(v.id='x'+Math.random().toString(36).slice(2));
-const worked=()=>live().filter(g=>g.worked);
+const worked=()=>vidGovs();
 const vidsOk=g=>g.vo&&g.vc;
+const isEnd=g=>{const L=live();return !g.skip&&L.length&&(g===L[0]||g===L[L.length-1])};
+const vidGovs=()=>live().filter(g=>g.vo||g.vc);
 const filled=g=>g.a!==''&&g.b!=='';
 const routeLen=()=>{let t=0,seen=false;R().govs.forEach(g=>{if(g.skip)return;if(seen)t+=(+g.d||0);seen=true});return t};
 const cableLen=()=>Math.max(0,...R().govs.flatMap(g=>[+g.a||0,+g.b||0]));
@@ -166,7 +174,7 @@ const saveLog=()=>{try{localStorage.setItem('pilotLog',JSON.stringify(LOG))}catc
 const STEPS=['info','cable','route','sheet','photos','sum'];
 const ICD='<svg viewBox="0 0 64 64" width="40" height="40" style="flex:none"><circle cx="32" cy="32" r="26" fill="#ff6a13"/><circle cx="32" cy="32" r="16" fill="none" stroke="#1d1f24" stroke-width="5"/><circle cx="32" cy="32" r="5" fill="#1d1f24"/></svg>';
 
-function go(s){S.step=s;draw();window.scrollTo(0,0)}
+function go(s){if(s==='home')loadDrafts();S.step=s;draw();window.scrollTo(0,0)}
 function back(s){S.backs++;go(s)}
 function prog(){const i=STEPS.indexOf(S.step);$('prog').innerHTML=i<0?'':STEPS.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('')}
 const drumList=()=>S.drums.map((d,k)=>`<div class="item">${ICD}<span>תוף ${esc(d.drum)}</span><button data-del="${k}">הסר</button></div>`).join('');
@@ -179,7 +187,8 @@ home:()=>`
  <label for="tech">השם שלך</label>
  <input class="f" id="tech" value="${esc(S.tech)}" placeholder="למשל: יוסי" autocomplete="off">
  <button class="big" id="start" style="margin-top:22px">+ דיווח חדש</button>
- <p class="note">גרסת ניסיון – הדיווחים נשמרים רק בטלפון הזה</p>`,
+ ${DRAFTS.length?`<h2 class="dh">טיוטות – דיווחים שלא הסתיימו (${DRAFTS.length})</h2>${DRAFTS.map(d=>`<div class="draft"><div class="dt"><b>${esc(d.S.project||'ללא פרויקט')}</b><small>כבל ${esc(d.S.route?.hdr?.cable||'')} · ${esc(d.S.team||'')} · נשמר ${fmtTs(d.upd)}</small></div><button class="dres" data-resume="${esc(d.id)}">המשך</button><button class="ddel" data-deldraft="${esc(d.id)}">מחק</button></div>`).join('')}`:''}
+ <p class="note">גרסת ניסיון – הדיווחים נשמרים רק בטלפון הזה. דיווח שלא נשלח נשמר לבד כטיוטה</p>`,
 info:()=>`
  <button class="back" data-b="home">→ ביטול</button>
  <h1>פרטי העבודה</h1>
@@ -216,9 +225,9 @@ route:()=>{const g=R().govs,L=live(),done=L.filter(filled).length;return`
    <div class="gid"><small>${v.added?'גוב שנוסף בשטח':'גוב '+(k+1)}</small>${v.added?`<input class="f" id="n_${k}" inputmode="numeric" value="${esc(v.n)}" placeholder="מספר גוב" style="padding:8px;font-size:18px">`:esc(v.n)}</div>
    <div><label for="a_${k}">כניסה</label><input class="f num" id="a_${k}" inputmode="numeric" value="${esc(v.a)}" ${v.skip?'disabled':''}></div>
    <div><label for="b_${k}">יציאה</label><input class="f num" id="b_${k}" inputmode="numeric" value="${esc(v.b)}" ${v.skip?'disabled':''}></div>
-   <div class="gact">${v.skip?'':`<button class="gl${v.loc?' on':''}" data-gl="${k}">📍 ${v.loc?'מיקום ✓':v.lbusy?'מאתר…':'שלח מיקום'}</button>`}${v.skip?'':`<button class="wk${v.worked?' on':''}" data-wk="${k}">🎥 ${v.worked?'עבדנו בגוב הזה ✓':'עבדנו בגוב הזה'}</button>`}${v.added?`<button data-rmg="${k}">מחק גוב</button>`:`<button data-skip="${k}">${v.skip?'↩ החזר – בוצע':'לא בוצע'}</button>`}</div>
+   <div class="gact">${v.skip?'':`<button class="gl${v.loc?' on':''}" data-gl="${k}">📍 ${v.loc?'מיקום ✓':v.lbusy?'מאתר…':'שלח מיקום'}</button>`}${v.skip?'':isEnd(v)?`<span class="wkend">🎥 גוב קצה – סרטונים חובה</span>`:`<button class="wk${v.worked?' on':''}" data-wk="${k}">🎥 ${v.worked?'סרטונים בגוב הזה ✓':'סרטונים בגוב הזה (לא חובה)'}</button>`}${v.added?`<button data-rmg="${k}">מחק גוב</button>`:`<button data-skip="${k}">${v.skip?'↩ החזר – בוצע':'לא בוצע'}</button>`}</div>
    ${v.loc&&!v.skip?`<p class="glt" dir="ltr">${v.loc.lat}, ${v.loc.lng}</p>`:v.lerr&&!v.skip?`<p class="gverr">לא הצליח לקבל מיקום – בדוק שה־GPS דולק ונסה שוב</p>`:''}
-   ${v.worked&&!v.skip?`<div class="gv">${[['o','פתיחה'],['c','סגירה']].map(([t,l])=>`<label class="gvb${v['v'+t]?' on':''}" for="gv_${t}_${k}">${v['v'+t]?'✓ ':'🎥 '}${l}${v['v'+t]&&v['l'+t]!=null?` · ${v['l'+t]} שנ׳`:''}<input type="file" id="gv_${t}_${k}" data-gv="${t}" data-gk="${k}" accept="video/*" capture="environment"></label>`).join('')}</div>${v.verr?`<p class="gverr">${esc(v.verr)}</p>`:''}`:''}
+   ${(v.worked||isEnd(v))&&!v.skip?`<div class="gv">${[['o','פתיחה'],['c','סגירה']].map(([t,l])=>`<label class="gvb${v['v'+t]?' on':''}" for="gv_${t}_${k}">${v['v'+t]?'✓ ':'🎥 '}${l}${v['v'+t]&&v['l'+t]!=null?` · ${v['l'+t]} שנ׳`:''}<input type="file" id="gv_${t}_${k}" data-gv="${t}" data-gk="${k}" accept="video/*" capture="environment"></label>`).join('')}</div>${v.verr?`<p class="gverr">${esc(v.verr)}</p>`:''}`:''}
   </div>
   <button class="addg" data-addg="${k+1}">+ הוסף גוב כאן</button>`).join('')}</div>
  <p id="wkMsg" class="gverr" style="text-align:center"></p>
@@ -268,7 +277,7 @@ sum:()=>`
  <div class="row"><span>תמונות קצוות</span><b>2 ✓</b></div>
  <div class="row"><span>תמונות שוחה</span><b>${S.shafts.length||'אין'}</b></div>
  ${live().some(g=>g.loc)?`<div class="row"><span>מיקומי גובים</span><b>${live().filter(g=>g.loc).map(g=>esc(g.n)).join(', ')}</b></div>`:''}
- <div class="row"><span>סרטוני פתיחה וסגירה</span><b>${worked().length} גובים: ${worked().map(g=>esc(g.n)).join(', ')}</b></div>
+ <div class="row"><span>סרטוני פתיחה וסגירה</span><b>${vidGovs().map(g=>esc(g.n)).join(', ')||'—'}</b></div>
  <button class="big" id="send" style="margin-top:22px;background:var(--ok);color:#fff;box-shadow:0 6px 0 #146b39">שלח דיווח ✓</button>`,
 done:()=>{const l=LOG[LOG.length-1];return`
  <div class="done"><div class="check"><svg width="80" height="80" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -288,7 +297,7 @@ pilot:()=>{
  ${n?'<button class="ghost" id="copy" style="margin-top:14px">העתק תוצאות</button><button class="ghost" id="clear" style="margin-top:10px;color:#c62828">מחק תוצאות</button>':''}`}
 };
 
-function draw(){$('app').innerHTML=V[S.step]();prog();$('pl').style.display=S.step==='home'?'':'none';if(S.step==='sheet'||S.step==='sum')drawSheet()}
+function draw(){setTimeout(saveDraft,0);$('app').innerHTML=V[S.step]();prog();$('pl').style.display=S.step==='home'?'':'none';if(S.step==='sheet'||S.step==='sum')drawSheet()}
 async function drawSheet(){
  try{await document.fonts?.ready}catch(e){}
  const r=R(),g=r.govs,h=r.hdr,C=7,rows=Math.ceil(g.length/C),W=1600,H=330+rows*170+70;
@@ -320,7 +329,7 @@ async function drawSheet(){
   x.fillStyle='#333';x.font='400 17px Rubik, Arial';x.fillText(v.n,p.cx,p.y+90);
   x.fillStyle='#666';x.font='400 15px Rubik, Arial';x.fillText(v.added?'נוסף בשטח':'גוב בזק',p.cx,p.y+115);
   if(v.loc&&!v.skip){x.fillStyle='#1f5fd1';x.beginPath();x.arc(p.cx-44,p.y-8,7,Math.PI,0);x.lineTo(p.cx-44,p.y+6);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.arc(p.cx-44,p.y-8,2.5,0,7);x.fill()}
-  if(v.worked&&!v.skip){x.fillStyle='#ff6a13';x.beginPath();x.roundRect?x.roundRect(p.cx+30,p.y-12,22,16,3):x.rect(p.cx+30,p.y-12,22,16);x.fill();x.beginPath();x.moveTo(p.cx+52,p.y-4);x.lineTo(p.cx+62,p.y-11);x.lineTo(p.cx+62,p.y+3);x.closePath();x.fill()}
+  if((v.vo||v.vc)&&!v.skip){x.fillStyle='#ff6a13';x.beginPath();x.roundRect?x.roundRect(p.cx+30,p.y-12,22,16,3):x.rect(p.cx+30,p.y-12,22,16);x.fill();x.beginPath();x.moveTo(p.cx+52,p.y-4);x.lineTo(p.cx+62,p.y-11);x.lineTo(p.cx+62,p.y+3);x.closePath();x.fill()}
  });
  x.fillStyle='#333';x.font='400 17px Rubik, Arial';
  {x.fillStyle='#777';x.font='400 15px Rubik, Arial';x.fillText(['מצלמה כתומה = תיעוד פתיחה וסגירה'].concat(g.some(v=>v.loc&&!v.skip)?['סיכה כחולה = נשלח מיקום']:[],g.some(v=>v.added)?['מסגרת כתומה = גוב שנוסף בשטח']:[],g.some(v=>v.skip)?['מסגרת מקווקוות = לא בוצע']:[]).join(' · '),W/2,H-50);x.fillStyle='#333';x.font='400 17px Rubik, Arial'}
@@ -360,6 +369,24 @@ async function shareWA(btn){
  }catch(e){if(e.name==='AbortError')return}
  msg.innerHTML='אי אפשר לשתף מכאן. <a href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">פתח וואטסאפ עם הסיכום</a>';
 }
+const DB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{try{const r=indexedDB.open('tashtiyot',1);r.onupgradeneeded=()=>r.result.createObjectStore('drafts',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))},
+ async tx(mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction('drafts',mode),r=fn(t.objectStore('drafts'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})},
+ put(o){return this.tx('readwrite',s=>s.put(o))},del(id){return this.tx('readwrite',s=>s.delete(id))},all(){return this.tx('readonly',s=>s.getAll())}};
+let DRAFTS=[],saveT=0;
+function loadDrafts(){return DB.all().then(a=>{DRAFTS=(a||[]).sort((x,y)=>y.upd-x.upd);if(S.step==='home')draw()}).catch(()=>{})}
+function saveDraft(){
+ if(!S.did||['home','done','pilot'].includes(S.step))return;clearTimeout(saveT);
+ saveT=setTimeout(()=>{try{const st=JSON.parse(JSON.stringify({...S,sheet:'',ask:null,route:{...S.route,govs:S.route.govs.map(g=>({...g,vo:'',vc:'',lbusy:0}))}}));st.el=Date.now()-S.t0;
+  DB.put({id:S.did,upd:Date.now(),S:st,files:{ends:FILES.ends,shafts:FILES.shafts,gv:FILES.gv}}).catch(()=>{})}catch(e){}},400);
+}
+function resume(d){
+ Object.assign(S,blank(),d.S);S.did=d.id;S.t0=Date.now()-(d.S.el||0);S.ask=null;S.locBusy=[0,0];
+ FILES.ends=d.files?.ends||[];FILES.shafts=d.files?.shafts||[];FILES.gv=d.files?.gv||{};
+ S.route.govs.forEach(g=>{const f=FILES.gv[g.id];if(f?.o)g.vo=URL.createObjectURL(f.o);if(f?.c)g.vc=URL.createObjectURL(f.c)});
+ if(['home','done','pilot',''].includes(S.step)||!V[S.step])S.step='info';
+ go(S.step);
+}
+const fmtTs=t=>{const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});return d.toDateString()===n.toDateString()?'היום '+hm:String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+' '+hm};
 function keep(f){const y=window.scrollY;f();window.scrollTo(0,y)}
 function bad(id){$(id).style.borderColor='#c62828';$(id).focus()}
 function takeDrum(){
@@ -376,6 +403,8 @@ document.addEventListener('click',e=>{
  if(t.dataset.rmg!=null){R().govs.splice(+t.dataset.rmg,1);keep(draw);return}
  if(t.dataset.loc!=null){const i=+t.dataset.loc;S.locBusy=S.locBusy||[];S.locBusy[i]=1;S.locErr[i]='';draw();grabLoc(i);return}
  if(t.dataset.rmshaft!=null){S.shafts.splice(+t.dataset.rmshaft,1);FILES.shafts.splice(+t.dataset.rmshaft,1);draw();return}
+ if(t.dataset.resume){const d=DRAFTS.find(x=>x.id===t.dataset.resume);if(d)resume(d);return}
+ if(t.dataset.deldraft){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='בטוח?';return}DB.del(t.dataset.deldraft).catch(()=>{}).then(loadDrafts);return}
  if(t.dataset.gl!=null){const v=R().govs[+t.dataset.gl];v.lbusy=1;v.lerr='';keep(draw);
   const fin=()=>{v.lbusy=0;if(S.step==='route')keep(draw)};
   try{navigator.geolocation.getCurrentPosition(p=>{v.loc={lat:p.coords.latitude.toFixed(6),lng:p.coords.longitude.toFixed(6)};fin()},()=>{v.lerr=1;fin()},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}catch(x){v.lerr=1;fin()}
@@ -387,14 +416,13 @@ document.addEventListener('click',e=>{
   case'pl':go('pilot');break;
   case'start':S.tech=$('tech').value.trim();if(!S.tech){bad('tech');return}
    try{localStorage.setItem('pilotTech',S.tech)}catch(x){}
-   Object.assign(S,blank());resetFiles();go('info');break;
+   Object.assign(S,blank());resetFiles();S.did='d'+Date.now();go('info');break;
   case'okInfo':S.team=$('team').value.trim();if(!S.team){bad('team');return}try{localStorage.setItem('pilotTeam',S.team)}catch(x){}{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec($('date').value),d=m&&new Date(+m[3],m[2]-1,+m[1]);if(!m||d.getMonth()!==m[2]-1||d.getDate()!==+m[1]){bad('date');return}S.date=m[3]+'-'+m[2]+'-'+m[1]}S.project=$('project').value.trim();S.city=$('city').value.trim();S.addr=$('addr').value.trim();
    if(!S.date){bad('date');return}if(!S.project){bad('project');return}go('cable');break;
   case'addDrum':R().hdr.cable=$('cab').value.trim();if(takeDrum())draw();break;
   case'okCable':R().hdr.cable=$('cab').value.trim();if(!R().hdr.cable){bad('cab');return}if(!takeDrum())return;if(!S.drums.length){bad('drum');return}go('route');break;
   case'toSheet':{const g=R().govs,bn=g.findIndex(v=>v.added&&!v.skip&&!v.n);if(bn>=0){bad('n_'+bn);return}
-   if(!worked().length){$('wkMsg').textContent='סמן ״עבדנו בגוב הזה״ בגובים שעבדתם בהם, וצלם בכל אחד פתיחה וסגירה';return}
-   const nv=g.findIndex(v=>v.worked&&!v.skip&&!vidsOk(v));if(nv>=0){$('wkMsg').textContent='חסר סרטון בגוב '+(g[nv].n||'');$('row_'+nv).scrollIntoView({block:'center'});$('row_'+nv).style.borderColor='#c62828';return}
+   const nv=g.findIndex(v=>isEnd(v)&&!vidsOk(v));if(nv>=0){$('wkMsg').textContent='חסר סרטון פתיחה או סגירה בגוב הקצה '+(g[nv].n||'');$('row_'+nv).scrollIntoView({block:'center'});$('row_'+nv).style.borderColor='#c62828';return}
    const any=v=>v.a!==''||v.b!=='',L=g.map((v,k)=>k).filter(k=>!g[k].skip),f=L.filter(k=>any(g[k]));
    if(f.length){const first=f[0],last=f[f.length-1],ends=L.filter(k=>(k<first||k>last)&&!any(g[k]));if(ends.length){S.ask=ends;draw();return}}
    go('sheet');break}
@@ -404,13 +432,14 @@ document.addEventListener('click',e=>{
   case'sample':R().govs.forEach(v=>{const p=PLAN.find(x=>x[0]===v.n);if(p&&!v.added){v.a=String(p[2]);v.b=String(p[3])}});keep(draw);break;
   case'okSheet':go('photos');break;
   case'okPhotos':go('sum');break;
-  case'send':LOG.push({team:S.team,vl:worked().map(g=>(g.lo??'?')+'/'+(g.lc??'?')).join(' '),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>d.drum).join(' · ')+' · '+totalLen()+' מ׳',at:new Date().toLocaleString('he-IL')});saveLog();go('done');break;
-  case'again':Object.assign(S,blank());resetFiles();go('info');break;
+  case'send':LOG.push({team:S.team,vl:vidGovs().map(g=>(g.lo??'?')+'/'+(g.lc??'?')).join(' '),miss:missing(),tech:S.tech,sec:Math.round((Date.now()-S.t0)/1000),backs:S.backs,fixes:S.fixes,project:S.project,cable:R().hdr.cable,items:S.drums.map(d=>d.drum).join(' · ')+' · '+totalLen()+' מ׳',at:new Date().toLocaleString('he-IL')});saveLog();{const id=S.did;S.did=null;clearTimeout(saveT);DB.del(id).catch(()=>{}).then(loadDrafts)}go('done');break;
+  case'again':Object.assign(S,blank());resetFiles();S.did='d'+Date.now();go('info');break;
   case'wa':shareWA(t);break;
   case'copy':{const txt=LOG.map(l=>`${l.tech}\t${l.sec} שניות\t${l.backs} חזרות\t${l.project}\t${l.items}`).join('\n');navigator.clipboard?.writeText(txt).then(()=>t.textContent='הועתק ✓',()=>t.textContent='לא הצליח להעתיק');break}
   case'clear':if(t.dataset.sure){LOG=[];saveLog();draw()}else{t.dataset.sure=1;t.textContent='למחוק? לחץ שוב'}break;
  }
 });
+document.addEventListener('input',()=>saveDraft());
 document.addEventListener('input',e=>{
  const gm=/^([abdn])_(\d+)$/.exec(e.target.id);
  if(gm){const v=e.target.value.replace(/\D/g,''),k=+gm[2],g=R().govs;e.target.value=v;g[k][gm[1]]=v;e.target.style.borderColor='';
@@ -433,7 +462,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.tar
 
 const h=window.claude?.hot;
 h?.snapshot(()=>({...S,photos:[],shafts:[],sheet:'',route:{...S.route,govs:S.route.govs.map(g=>({...g,vo:'',vc:''}))}}));
-const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.locs?.[0]&&S.locs?.[1]))S.step='photos';draw()};
+const start=d=>{if(d&&d.step)Object.assign(S,d);if(!S.route)S.route=newRoute();if(S.ask)S.ask=null;if(!S.locs){S.locs=[null,null];S.locErr=['','']}if(!S.vidErr)S.vidErr={};if(!S.vidLen)S.vidLen={};if(['photos','sum'].includes(S.step)&&!(S.photos[0]&&S.photos[1]&&S.locs?.[0]&&S.locs?.[1]))S.step='photos';draw();loadDrafts().then(()=>{if(S.did&&!['home','done','pilot'].includes(S.step)){const d=DRAFTS.find(x=>x.id===S.did);if(d)resume(d)}})};
 h?.ready?h.ready(start):start(h?.data??{});
 }
 </script>
