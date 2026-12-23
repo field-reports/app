@@ -656,9 +656,9 @@ input::-webkit-date-and-time-value {
 .rw-x { float: left; border: 0; background: none; color: #d1293d; font: inherit; font-weight: 600; padding: 8px 10px; margin: -8px -6px; min-height: 40px; cursor: pointer; }
 .rng { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
 .rng input { text-align: center; min-width: 0; }
-.ch.fold { display: flex !important; flex-direction: row; flex-wrap: nowrap; gap: 8px; }
-.ch.fold > .bt:first-child { flex: 1 1 0; width: auto; min-width: 0; }
-.ch.fold > .chg { flex: 0 0 auto; width: auto; font-weight: 600; justify-content: center; }
+.sel { width: 100%; min-height: 50px; font: inherit; font-size: 17px; font-weight: 600; color: inherit; background: var(--fill, rgba(120,120,128,.12)); border: 1px solid var(--sep); border-radius: 12px; padding: 0 14px; direction: rtl; }
+.sel option { color: #111; background: #fff; }
+.sel.empty { font-weight: 400; opacity: .75; }
 .rw-s { margin: 12px 2px 10px; font-weight: 600; }
 .rw > .t {
   color: var(--ac);
@@ -1587,7 +1587,7 @@ const FIB = () => {
   if (fibRows() && !S.fbn) S.fbn = 1;   // נפתחת שורה אחת; עוד שורות בכפתור "עוד חיבור" – בלי לספור מראש
   const nums = [...new Set(fibCabs().map(c => c.n))], one = nums.length < 2;
   // "מכבל" – כבל אחד; "לכבל" – רק הכבלים האחרים (נבחר לבד כשיש רק אחד)
-  const side = (k, l) => nums.length ? f(k, 'choice', l, { o: nums, fold: 1, ...(k === 'b' ? { show: q => !q || !!q.a, of: q => one ? nums : nums.filter(n => n !== q.a) } : {}), chk: (v, q) => !nums.includes(v) ? 'בחר כבל מהרשימה' : k === 'b' && !one && v === q.a ? 'בחר כבל אחר מ"מכבל"' : '' }) : f(k, 'num', l, { alpha: true, ph: 'מספר כבל' });
+  const side = (k, l) => nums.length ? f(k, 'choice', l, { o: nums, sel: 1, ...(k === 'b' ? { show: q => !q || !!q.a, of: q => one ? nums : nums.filter(n => n !== q.a) } : {}), chk: (v, q) => !nums.includes(v) ? 'בחר כבל מהרשימה' : k === 'b' && !one && v === q.a ? 'בחר כבל אחר מ"מכבל"' : '' }) : f(k, 'num', l, { alpha: true, ph: 'מספר כבל' });
   const rng = (k, c) => f(k, 'num', q => 'סיבים' + (q && q[c] && nums.length ? ' בכבל ' + q[c] : ''), { show: q => !q || !nums.length || !!q[c], dash: true, rng: 1, chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
   return [
     f('fbq', 'choice', () => 'איך חוברו הכבלים?' + (S.fbq === FIB_ALL && fibTxt() ? ' (' + fibTxt() + ')' : ''), { o: [FIB_ALL, FIB_PART], show: () => fibOn() && !!fibPlan(), chk: fibAllChk }),
@@ -2130,14 +2130,14 @@ function fld(x, o) {
   if (x.t === 'choice') {
     const ops = x.of ? x.of(o) : x.o;
     if (x.of) { if (o[x.k] && !ops.includes(o[x.k])) delete o[x.k]; if (!o[x.k] && ops.length === 1) o[x.k] = ops[0]; }
-    const one1 = x.fold && o[x.k] && ops.includes(o[x.k]);   // fold: אחרי הבחירה נשאר רק מה שנבחר, עם "החלף"
-    b = h('div', { cls: 'ch' + (one1 ? ' fold' : '') }, (one1 ? [o[x.k]] : ops).map(v => {
+    b = x.sel ? h('select', { cls: 'sel' + (o[x.k] ? '' : ' empty'), 'aria-label': lab(x, o), onchange: e => { if (e.target.value) o[x.k] = e.target.value; else delete o[x.k]; draw(); } },
+      h('option', { value: '', ...(o[x.k] ? {} : { selected: 'selected' }) }, 'בחר כבל'), ops.map(v => h('option', { value: v, ...(o[x.k] === v ? { selected: 'selected' } : {}) }, v))) : h('div', { cls: 'ch' }, ops.map(v => {
       const active = o[x.k] === v;
       return h('button', { type: 'button', cls: 'bt' + (active ? ' on' : ''), onclick: () => { o[x.k] = v; draw(); } },
         h('span', {}, v),
         h('span', { cls: 'chk' }, active ? svgIcon(ICONS.check, 18) : null)
       );
-    }), one1 && ops.length > 1 ? h('button', { type: 'button', cls: 'bt chg', onclick: () => { delete o[x.k]; draw(); } }, 'החלף') : null);
+    }));
   } else if (x.t === 'multi') {
     const a = o[x.k] = o[x.k] || [];
     b = h('div', { cls: 'ch' }, x.o.map(v => {
@@ -2605,7 +2605,7 @@ window.I18N_RU = {
 /* ==/SHARED:ru== */
 try { Object.assign(window.I18N_RU, { 'חיבור בין הכבלים': 'Соединение кабелей', 'איך חוברו הכבלים?': 'Как соединены кабели?', 'אחד לאחד': 'Один к одному', 'אחרת, אפרט': 'Иначе, укажу', ' אל כבל ': ' в кабель ', 'אבל בכבל': 'но в кабеле', 'יש רק': 'только', 'בדוק את סוג הכבל או את כמות ההיתוכים': 'Проверьте тип кабеля или число сварок', 'עוד חיבור': 'Ещё соединение', 'הסר': 'Удалить', 'נרשמו': 'Указано', 'מתוך': 'из', 'היתוכים': 'сварок', 'בחר כבל אחר מ"מכבל"': 'Выберите другой кабель',
   'חיבור': 'Соединение', 'מכבל': 'Из кабеля', 'לכבל': 'В кабель', 'סיבים': 'Волокна', 'למשל 1-24': 'напр. 1-24', 'לאיזה גוב ההסתעפות? (לא חובה)': 'К какому колодцу ответвление? (необязательно)',
-  'מלא מסיב ועד סיב': 'Заполните: с волокна и по волокно', 'מסיב': 'С', 'עד סיב': 'По', 'החלף': 'Изменить', 'מספר הסיבים לא זהה בשני הצדדים': 'Число волокон с двух сторон не совпадает', 'בחר כבל מהרשימה': 'Выберите кабель из списка',
+  'מלא מסיב ועד סיב': 'Заполните: с волокна и по волокно', 'מסיב': 'С', 'עד סיב': 'По', 'מספר הסיבים לא זהה בשני הצדדים': 'Число волокон с двух сторон не совпадает', 'בחר כבל מהרשימה': 'Выберите кабель из списка',
   'רשומים פעמיים': 'указаны дважды', 'בשורות רשומים': 'В строках указано', 'סיבים, אבל רשמת': 'волокон, а сварок указано', 'סיבים בכבל': 'Волокна в кабеле',
   'סריקה': 'Скан', 'כוונו את המצלמה לברקוד שעל המדבקה': 'Наведите камеру на штрихкод на наклейке', 'ביטול': 'Отмена', 'תמונת קלוז׳ר תלוי': 'Фото подвешенной муфты', 'תמונת מגש היתוכים כולל דיגלונים': 'Фото сплайс-кассеты с диглонами', 'צילום כבלים ודיגלונים בקלוז׳ר': 'Фото кабелей и диглонов в муфте', 'שם הרחוב בלבד, בלי מספרים': 'Только название улицы, без цифр' }); } catch (e) {}
 /* ===== ממשק ברוסית – רק למשתמש שהוגדרה לו שפה רוסית באתר הניהול =====
