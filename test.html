@@ -654,6 +654,11 @@ input::-webkit-date-and-time-value {
 }
 .rw:last-child { margin-bottom: 0; }
 .rw-x { float: left; border: 0; background: none; color: #d1293d; font: inherit; font-weight: 600; padding: 8px 10px; margin: -8px -6px; min-height: 40px; cursor: pointer; }
+.rng { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+.rng input { text-align: center; min-width: 0; }
+.ch.fold { display: flex !important; flex-direction: row; flex-wrap: nowrap; gap: 8px; }
+.ch.fold > .bt:first-child { flex: 1 1 0; width: auto; min-width: 0; }
+.ch.fold > .chg { flex: 0 0 auto; width: auto; font-weight: 600; justify-content: center; }
 .rw-s { margin: 12px 2px 10px; font-weight: 600; }
 .rw > .t {
   color: var(--ac);
@@ -1569,7 +1574,7 @@ const fibTxt = () => (fibPlan() || []).map(q => 'כבל ' + q[0] + ' סיבים 
 const fibRows = () => fibOn() && (!fibPlan() || S.fbq === FIB_PART);
 const fibRange = s => { const m = /^(\d+)(?:-(\d+))?$/.exec(String(s || '').trim()); if (!m) return null; const a = +m[1], b = +(m[2] || m[1]); return a > 0 && b >= a && b <= 1728 ? [a, b] : null; };
 const fibLen = s => { const g = fibRange(s); return g ? g[1] - g[0] + 1 : 0; };
-const fibSide = (r, c, s) => { const g = fibRange(r[s]); if (!g) return 'כתוב טווח סיבים, למשל 1-24'; const k = fibCabs().find(x => x.n === r[c]); return k && +k.t && g[1] > +k.t ? 'בכבל ' + k.n + ' יש רק ' + k.t + ' סיבים' : ''; };
+const fibSide = (r, c, s) => { const g = fibRange(r[s]); if (!g) return 'מלא מסיב ועד סיב'; const k = fibCabs().find(x => x.n === r[c]); return k && +k.t && g[1] > +k.t ? 'בכבל ' + k.n + ' יש רק ' + k.t + ' סיבים' : ''; };
 const fibAllChk = () => { if (S.fbq !== FIB_ALL) return ''; const k = fibCabs().filter(c => +c.t && +c.t < +S.fus && S.nc < 3)[0]; return k ? 'רשמת ' + S.fus + ' היתוכים, אבל בכבל ' + k.n + ' יש רק ' + k.t + ' סיבים. בדוק את סוג הכבל או את כמות ההיתוכים' : ''; };
 const fibSumChk = () => {
   const a = (S.fbs || []).slice(0, S.fbn || 0); if (!a.length || a.some(r => !fibRange(r.at) || !fibRange(r.bt))) return '';
@@ -1582,8 +1587,8 @@ const FIB = () => {
   if (fibRows() && !S.fbn) S.fbn = 1;   // נפתחת שורה אחת; עוד שורות בכפתור "עוד חיבור" – בלי לספור מראש
   const nums = [...new Set(fibCabs().map(c => c.n))], one = nums.length < 2;
   // "מכבל" – כבל אחד; "לכבל" – רק הכבלים האחרים (נבחר לבד כשיש רק אחד)
-  const side = (k, l) => nums.length ? f(k, 'choice', l, { o: nums, ...(k === 'b' ? { show: q => !q || !!q.a, of: q => one ? nums : nums.filter(n => n !== q.a) } : {}), chk: (v, q) => !nums.includes(v) ? 'בחר כבל מהרשימה' : k === 'b' && !one && v === q.a ? 'בחר כבל אחר מ"מכבל"' : '' }) : f(k, 'num', l, { alpha: true, ph: 'מספר כבל' });
-  const rng = (k, c) => f(k, 'num', q => 'סיבים' + (q && q[c] && nums.length ? ' בכבל ' + q[c] : ''), { show: q => !q || !nums.length || !!q[c], dash: true, ph: 'למשל 1-24', chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
+  const side = (k, l) => nums.length ? f(k, 'choice', l, { o: nums, fold: 1, ...(k === 'b' ? { show: q => !q || !!q.a, of: q => one ? nums : nums.filter(n => n !== q.a) } : {}), chk: (v, q) => !nums.includes(v) ? 'בחר כבל מהרשימה' : k === 'b' && !one && v === q.a ? 'בחר כבל אחר מ"מכבל"' : '' }) : f(k, 'num', l, { alpha: true, ph: 'מספר כבל' });
+  const rng = (k, c) => f(k, 'num', q => 'סיבים' + (q && q[c] && nums.length ? ' בכבל ' + q[c] : ''), { show: q => !q || !nums.length || !!q[c], dash: true, rng: 1, chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
   return [
     f('fbq', 'choice', () => 'איך חוברו הכבלים?' + (S.fbq === FIB_ALL && fibTxt() ? ' (' + fibTxt() + ')' : ''), { o: [FIB_ALL, FIB_PART], show: () => fibOn() && !!fibPlan(), chk: fibAllChk }),
     f('fbs', 'rows', 'חיבור', { n: 'fbn', show: fibRows, chk: fibSumChk, more: 'עוד חיבור', sum: () => 'נרשמו ' + fibDone() + ' מתוך ' + S.fus + ' היתוכים', cols: [side('a', 'מכבל'), rng('at', 'a'), side('b', 'לכבל'), rng('bt', 'b')] }),
@@ -2125,13 +2130,14 @@ function fld(x, o) {
   if (x.t === 'choice') {
     const ops = x.of ? x.of(o) : x.o;
     if (x.of) { if (o[x.k] && !ops.includes(o[x.k])) delete o[x.k]; if (!o[x.k] && ops.length === 1) o[x.k] = ops[0]; }
-    b = h('div', { cls: 'ch' }, ops.map(v => {
+    const one1 = x.fold && o[x.k] && ops.includes(o[x.k]);   // fold: אחרי הבחירה נשאר רק מה שנבחר, עם "החלף"
+    b = h('div', { cls: 'ch' + (one1 ? ' fold' : '') }, (one1 ? [o[x.k]] : ops).map(v => {
       const active = o[x.k] === v;
       return h('button', { type: 'button', cls: 'bt' + (active ? ' on' : ''), onclick: () => { o[x.k] = v; draw(); } },
         h('span', {}, v),
         h('span', { cls: 'chk' }, active ? svgIcon(ICONS.check, 18) : null)
       );
-    }));
+    }), one1 && ops.length > 1 ? h('button', { type: 'button', cls: 'bt chg', onclick: () => { delete o[x.k]; draw(); } }, 'החלף') : null);
   } else if (x.t === 'multi') {
     const a = o[x.k] = o[x.k] || [];
     b = h('div', { cls: 'ch' }, x.o.map(v => {
@@ -2194,6 +2200,16 @@ function fld(x, o) {
       )) : null,
       h('div', { cls: 'r2' + (p.length ? ' sm' : '') }, mk('צילום', ICONS.cam, 1), mk('גלריה', ICONS.img, 0))
     );
+  } else if (x.rng) {
+    // טווח סיבים: שני שדות עם מקלדת מספרים. נשמר כטקסט אחד, למשל 1-72
+    const p2 = String(o[x.k] || '').split('-'), fv = svgIcon(ICONS.check, 14), ok = () => { const [a, z] = String(o[x.k] || '').split('-').map(Number); return a > 0 && z >= a; };
+    fv.setAttribute('class', 'fv' + (ok() ? ' on' : '')); if (L.firstChild) L.firstChild.append(fv);
+    const mk = (l, v) => { const e = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, 'aria-label': l + ' – ' + lab(x, o), placeholder: l }); e.value = v || ''; e.setAttribute('enterkeyhint', 'next'); return e; };
+    const A = mk('מסיב', p2[0]), Z = mk('עד סיב', p2[1]);
+    const up = () => { [A, Z].forEach(e => { const q = e.value.replace(/\D/g, ''); if (q !== e.value) e.value = q; }); o[x.k] = A.value || Z.value ? A.value + '-' + Z.value : ''; fv.classList.toggle('on', ok()); if (ok()) { const g = A.closest('.field-group'); if (g) g.classList.remove('miss'); } updSP(); sd(); };
+    A.oninput = Z.oninput = up;
+    [A, Z].forEach(e => e.addEventListener('keydown', ev => { if (ev.key !== 'Enter') return; ev.preventDefault(); const a = [...document.querySelectorAll('#app input:not([type=file]):not([type=search]), #app textarea')], nx = a[a.indexOf(e) + 1]; if (nx) nx.focus(); else e.blur(); }));
+    b = h('div', { cls: 'rng' }, A, h('span', {}, 'עד'), Z);
   } else {
     const ip = h(x.t === 'area' ? 'textarea' : 'input', {
       type: x.t === 'date' ? 'date' : 'text',
@@ -2589,7 +2605,7 @@ window.I18N_RU = {
 /* ==/SHARED:ru== */
 try { Object.assign(window.I18N_RU, { 'חיבור בין הכבלים': 'Соединение кабелей', 'איך חוברו הכבלים?': 'Как соединены кабели?', 'אחד לאחד': 'Один к одному', 'אחרת, אפרט': 'Иначе, укажу', ' אל כבל ': ' в кабель ', 'אבל בכבל': 'но в кабеле', 'יש רק': 'только', 'בדוק את סוג הכבל או את כמות ההיתוכים': 'Проверьте тип кабеля или число сварок', 'עוד חיבור': 'Ещё соединение', 'הסר': 'Удалить', 'נרשמו': 'Указано', 'מתוך': 'из', 'היתוכים': 'сварок', 'בחר כבל אחר מ"מכבל"': 'Выберите другой кабель',
   'חיבור': 'Соединение', 'מכבל': 'Из кабеля', 'לכבל': 'В кабель', 'סיבים': 'Волокна', 'למשל 1-24': 'напр. 1-24', 'לאיזה גוב ההסתעפות? (לא חובה)': 'К какому колодцу ответвление? (необязательно)',
-  'כתוב טווח סיבים, למשל 1-24': 'Укажите диапазон волокон, напр. 1-24', 'מספר הסיבים לא זהה בשני הצדדים': 'Число волокон с двух сторон не совпадает', 'בחר כבל מהרשימה': 'Выберите кабель из списка',
+  'מלא מסיב ועד סיב': 'Заполните: с волокна и по волокно', 'מסיב': 'С', 'עד סיב': 'По', 'החלף': 'Изменить', 'מספר הסיבים לא זהה בשני הצדדים': 'Число волокон с двух сторон не совпадает', 'בחר כבל מהרשימה': 'Выберите кабель из списка',
   'רשומים פעמיים': 'указаны дважды', 'בשורות רשומים': 'В строках указано', 'סיבים, אבל רשמת': 'волокон, а сварок указано', 'סיבים בכבל': 'Волокна в кабеле',
   'סריקה': 'Скан', 'כוונו את המצלמה לברקוד שעל המדבקה': 'Наведите камеру на штрихкод на наклейке', 'ביטול': 'Отмена', 'תמונת קלוז׳ר תלוי': 'Фото подвешенной муфты', 'תמונת מגש היתוכים כולל דיגלונים': 'Фото сплайс-кассеты с диглонами', 'צילום כבלים ודיגלונים בקלוז׳ר': 'Фото кабелей и диглонов в муфте', 'שם הרחוב בלבד, בלי מספרים': 'Только название улицы, без цифр' }); } catch (e) {}
 /* ===== ממשק ברוסית – רק למשתמש שהוגדרה לו שפה רוסית באתר הניהול =====
