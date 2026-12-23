@@ -659,6 +659,9 @@ input::-webkit-date-and-time-value {
 .sel { width: 100%; min-height: 50px; font: inherit; font-size: 17px; font-weight: 600; color: inherit; background: var(--fill, rgba(120,120,128,.12)); border: 1px solid var(--sep); border-radius: 12px; padding: 0 14px; direction: rtl; }
 .sel option { color: #111; background: #fff; }
 .sel.empty { font-weight: 400; opacity: .75; }
+.rw-w:empty { display: none; }
+.rw-w { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #d1293d; color: #fff; font-weight: 600; }
+.rw-s.bad { color: #e5484d; opacity: 1; }
 .rw-s { margin: 12px 2px 10px; font-weight: 600; }
 .rw > .t {
   color: var(--ac);
@@ -1576,11 +1579,20 @@ const fibRange = s => { const m = /^(\d+)(?:-(\d+))?$/.exec(String(s || '').trim
 const fibLen = s => { const g = fibRange(s); return g ? g[1] - g[0] + 1 : 0; };
 const fibSide = (r, c, s) => { const g = fibRange(r[s]); if (!g) return 'מלא מסיב ועד סיב'; const k = fibCabs().find(x => x.n === r[c]); return k && +k.t && g[1] > +k.t ? 'בכבל ' + k.n + ' יש רק ' + k.t + ' סיבים' : ''; };
 const fibAllChk = () => { if (S.fbq !== FIB_ALL) return ''; const k = fibCabs().filter(c => +c.t && +c.t < +S.fus && S.nc < 3)[0]; return k ? 'רשמת ' + S.fus + ' היתוכים, אבל בכבל ' + k.n + ' יש רק ' + k.t + ' סיבים. בדוק את סוג הכבל או את כמות ההיתוכים' : ''; };
+// סיב שכבר חובר בחיבור קודם באותו כבל. j = מספר השורה; מחזיר הודעה שמוצגת מיד בתוך החיבור, וגם חוסמת את "המשך"
+const fibDup = j => {
+  const a = S.fbs || [], me = a[j]; if (!me) return '';
+  for (const [c, s] of [['a', 'at'], ['b', 'bt']]) { const g = fibRange(me[s]); if (!g || !me[c]) continue;
+    let free = fibCabs().filter(z => z.n === me[c]).length;   // אותו כבל רשום פעמיים = שני קצוות שלו בקלוז׳ר
+    for (let k = 0; k < j; k++) for (const [d, u] of [['a', 'at'], ['b', 'bt']]) { const q = a[k], w = q && q[d] === me[c] ? fibRange(q[u]) : null; if (!w || (q.a === q.b && me.a === me.b && s !== u)) continue;
+      const x = Math.max(g[0], w[0]), y = Math.min(g[1], w[1]); if (x <= y && --free < 1) return 'בכבל ' + me[c] + ' סיבים ' + x + '-' + y + ' כבר תפוסים בחיבור ' + (k + 1); } }
+  return ''; };
+const fibRowWarn = j => { const q = (S.fbs || [])[j] || {}, A = fibRange(q.at), B = fibRange(q.bt); return fibDup(j) || (A && q.a && fibSide(q, 'a', 'at')) || (B && q.b && fibSide(q, 'b', 'bt')) || (A && B && fibLen(q.at) !== fibLen(q.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : ''); };
 const fibSumChk = () => {
-  const a = (S.fbs || []).slice(0, S.fbn || 0); if (!a.length || a.some(r => !fibRange(r.at) || !fibRange(r.bt))) return '';
-  const sum = a.reduce((n, r) => n + fibLen(r.at), 0); if (sum !== +S.fus) return 'בשורות רשומים ' + sum + ' סיבים, אבל רשמת ' + S.fus + ' היתוכים';
-  const seen = {}; for (const r of a) for (const [c, s] of [['a', 'at'], ['b', 'bt']]) { if (r.a === r.b && s === 'bt') continue; const [x, y] = fibRange(r[s]), L = seen[r[c]] = seen[r[c]] || []; if (L.some(q => x <= q[1] && y >= q[0])) return 'סיבים בכבל ' + r[c] + ' רשומים פעמיים'; L.push([x, y]); }
-  return '';
+  const n = S.fbn || 0, a = (S.fbs || []).slice(0, n); if (!a.length) return '';
+  for (let j = 1; j < n; j++) { const m = fibDup(j); if (m) return 'חיבור ' + (j + 1) + ': ' + m; }
+  if (a.some(r => !fibRange(r.at) || !fibRange(r.bt))) return '';
+  const sum = fibDone(); return sum !== +S.fus ? 'בשורות רשומים ' + sum + ' סיבים, אבל רשמת ' + S.fus + ' היתוכים' : '';
 };
 const fibDone = () => (S.fbs || []).slice(0, S.fbn || 0).reduce((n, r) => n + fibLen(r.at), 0);
 const FIB = () => {
@@ -1591,7 +1603,7 @@ const FIB = () => {
   const rng = (k, c) => f(k, 'num', q => 'סיבים' + (q && q[c] && nums.length ? ' בכבל ' + q[c] : ''), { show: q => !q || !nums.length || !!q[c], dash: true, rng: 1, chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
   return [
     f('fbq', 'choice', () => 'איך חוברו הכבלים?' + (S.fbq === FIB_ALL && fibTxt() ? ' (' + fibTxt() + ')' : ''), { o: [FIB_ALL, FIB_PART], show: () => fibOn() && !!fibPlan(), chk: fibAllChk }),
-    f('fbs', 'rows', 'חיבור', { n: 'fbn', show: fibRows, chk: fibSumChk, more: 'עוד חיבור', sum: () => 'נרשמו ' + fibDone() + ' מתוך ' + S.fus + ' היתוכים', cols: [side('a', 'מכבל'), rng('at', 'a'), side('b', 'לכבל'), rng('bt', 'b')] }),
+    f('fbs', 'rows', 'חיבור', { n: 'fbn', show: fibRows, chk: fibSumChk, warn: fibRowWarn, more: 'עוד חיבור', sum: () => 'נרשמו ' + fibDone() + ' מתוך ' + S.fus + ' היתוכים' + (fibDone() > +S.fus ? ', יותר מדי' : ''), cols: [side('a', 'מכבל'), rng('at', 'a'), side('b', 'לכבל'), rng('bt', 'b')] }),
     f('fbto', 'num', 'לאיזה גוב ההסתעפות? (לא חובה)', { opt: 1, show: () => fibOn() && S.nc > 2 })
   ];
 };
@@ -2172,13 +2184,16 @@ function fld(x, o) {
     b = n ? h('div', {}, a.map((r, j) =>
       h('div', { cls: 'rw' },
         h('div', { cls: 't' }, x.l + ' ' + (j + 1), x.more && n > 1 ? h('button', { type: 'button', cls: 'rw-x', onclick: () => { a.splice(j, 1); S[x.n] = n - 1; draw(); } }, 'הסר') : null),
-        x.cols.filter(c => vis(c, r)).map(c => fld(c, r))
+        x.cols.filter(c => vis(c, r)).map(c => fld(c, r)),
+        x.warn ? h('div', { cls: 'rw-w', role: 'alert' }, x.warn(j)) : null
       )
     )) : h('div', { cls: 'sub-muted' }, 'יש לבחור כמות למעלה');
     if (x.more && n) {
       const sm = h('div', { cls: 'sub-muted rw-s' }, x.sum ? x.sum() : '');
       b.append(sm, ...(n < 12 ? [h('button', { type: 'button', cls: 'btn ghost', onclick: () => { S[x.n] = n + 1; draw(); } }, '+ ' + x.more)] : []));
-      if (x.sum) b.addEventListener('input', () => { sm.textContent = x.sum(); });
+      const live = () => { const W = x.warn ? a.map((_, j) => x.warn(j)) : []; b.querySelectorAll('.rw-w').forEach((e, j) => { if (e.textContent !== W[j]) e.textContent = W[j]; });
+        const s = x.sum ? x.sum() : ''; sm.textContent = W.some(Boolean) ? 'יש טעות בחיבורים, צריך לתקן' : s; sm.classList.toggle('bad', W.some(Boolean) || /יותר מדי/.test(s)); };
+      live(); b.addEventListener('input', live);
     }
   } else if (x.t === 'photo') {
     const mk = (txt, ic, cap) => {
@@ -2603,7 +2618,7 @@ window.I18N_RU = {
   'צילום': 'Камера', 'גלריה': 'Галерея', 'תיבות דואר': 'Почтовые ящики'
 };
 /* ==/SHARED:ru== */
-try { Object.assign(window.I18N_RU, { 'חיבור בין הכבלים': 'Соединение кабелей', 'איך חוברו הכבלים?': 'Как соединены кабели?', 'אחד לאחד': 'Один к одному', 'אחרת, אפרט': 'Иначе, укажу', ' אל כבל ': ' в кабель ', 'אבל בכבל': 'но в кабеле', 'יש רק': 'только', 'בדוק את סוג הכבל או את כמות ההיתוכים': 'Проверьте тип кабеля или число сварок', 'עוד חיבור': 'Ещё соединение', 'הסר': 'Удалить', 'נרשמו': 'Указано', 'מתוך': 'из', 'היתוכים': 'сварок', 'בחר כבל אחר מ"מכבל"': 'Выберите другой кабель',
+try { Object.assign(window.I18N_RU, { 'חיבור בין הכבלים': 'Соединение кабелей', 'איך חוברו הכבלים?': 'Как соединены кабели?', 'אחד לאחד': 'Один к одному', 'אחרת, אפרט': 'Иначе, укажу', ' אל כבל ': ' в кабель ', 'אבל בכבל': 'но в кабеле', 'יש רק': 'только', 'בדוק את סוג הכבל או את כמות ההיתוכים': 'Проверьте тип кабеля или число сварок', 'עוד חיבור': 'Ещё соединение', 'הסר': 'Удалить', 'נרשמו': 'Указано', 'יותר מדי': 'слишком много', 'כבר תפוסים בחיבור': 'уже заняты в соединении', 'יש טעות בחיבורים, צריך לתקן': 'Есть ошибка в соединениях, исправьте', 'מתוך': 'из', 'היתוכים': 'сварок', 'בחר כבל אחר מ"מכבל"': 'Выберите другой кабель',
   'חיבור': 'Соединение', 'מכבל': 'Из кабеля', 'לכבל': 'В кабель', 'סיבים': 'Волокна', 'למשל 1-24': 'напр. 1-24', 'לאיזה גוב ההסתעפות? (לא חובה)': 'К какому колодцу ответвление? (необязательно)',
   'מלא מסיב ועד סיב': 'Заполните: с волокна и по волокно', 'מסיב': 'С', 'עד סיב': 'По', 'מספר הסיבים לא זהה בשני הצדדים': 'Число волокон с двух сторон не совпадает', 'בחר כבל מהרשימה': 'Выберите кабель из списка',
   'רשומים פעמיים': 'указаны дважды', 'בשורות רשומים': 'В строках указано', 'סיבים, אבל רשמת': 'волокон, а сварок указано', 'סיבים בכבל': 'Волокна в кабеле',
