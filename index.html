@@ -1237,7 +1237,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.17-10';
+const APP_VER = '2026.12.24-1';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -2266,15 +2266,30 @@ const AUTH_KEY = 'fa_session';
 const getSess = () => { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { return null; } };
 const setSess = v => { try { v ? localStorage.setItem(AUTH_KEY, JSON.stringify(v)) : localStorage.removeItem(AUTH_KEY); if (v && v.email) localStorage.setItem('fa_email', v.email); } catch (e) {} };
 
-async function authToken() {
+/* 24.12 שליחה יציבה: ברשת חלשה כל התמונות נשלחו מחדש בכל ניסיון, ובקשה שנתקעה עצרה את השליחה עד סגירת האפליקציה.
+   עכשיו: זוכרים אילו תמונות כבר עלו (fa_up), ממשיכים מאותה נקודה, ולכל בקשה יש זמן מוגבל. */
+const upAll = () => { try { return JSON.parse(localStorage.getItem('fa_up') || '{}') || {}; } catch (e) { return {}; } };
+const upGet = id => upAll()[id] || { m: {} };
+const upSet = (id, v) => { try { const a = upAll(); if (v) a[id] = v; else delete a[id]; localStorage.setItem('fa_up', JSON.stringify(a)); } catch (e) {} };
+async function fetchT(url, opts, ms) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: c.signal }); } finally { clearTimeout(t); }
+}
+/* סוף שליחה יציבה */
+let tokBusy = null;
+function authToken() {   // רענון התחברות אחד בכל פעם – שניים במקביל עלולים לנתק את המשתמש
+  if (!tokBusy) tokBusy = _authToken().finally(() => { tokBusy = null; });
+  return tokBusy;
+}
+async function _authToken() {
   let sess = getSess();
   if (!sess) return SB_KEY;
   if ((sess.expires_at || 0) * 1000 - Date.now() > 60000) return sess.access_token;
   try {
-    const r = await fetch(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+    const r = await fetchT(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
       method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: sess.refresh_token })
-    });
+    }, 20000);
     if (r.ok) {
       const j = await r.json();
       sess = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email: sess.email, role: sess.role, contractor: sess.contractor, fullName: sess.fullName };
@@ -2289,8 +2304,8 @@ async function authToken() {
 async function sbFetch(url, opts) {
   const tok = await authToken();
   const mk = t => ({ ...opts, headers: { ...(opts.headers || {}), apikey: SB_KEY, Authorization: 'Bearer ' + t } });
-  let r = await fetch(url, mk(tok));
-  if ((r.status === 401 || r.status === 403) && tok !== SB_KEY) r = await fetch(url, mk(SB_KEY));
+  let r = await fetchT(url, mk(tok), 30000);
+  if ((r.status === 401 || r.status === 403) && tok !== SB_KEY) r = await fetchT(url, mk(SB_KEY), 30000);
   return r;
 }
 
@@ -2692,40 +2707,45 @@ async function ensureJpegBlob(blob) {
 }
 
 async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
-  const uploadedPhotos = [];
-  const bucket = 'report-photos';
-
+  const uploadedPhotos = [], bucket = 'report-photos';
+  const st = upGet(reportId); st.m = st.m || {}; delete st.err;
+  st.need = ph.reduce((n, [, a]) => n + a.length, 0);
+  let netFails = 0;   // 3 כשלי רשת ברצף – עוצרים וממשיכים בניסיון הבא מאותה נקודה
   for (let catIdx = 0; catIdx < ph.length; catIdx++) {
     const [category, images] = ph[catIdx];
     for (let imgIdx = 0; imgIdx < images.length; imgIdx++) {
-      const dataUrl = images[imgIdx];
-      try {
-        const res = await fetch(dataUrl);
-        const blob = await ensureJpegBlob(await res.blob());
-        const fileName = `${reportId}/${Date.now()}_${catIdx}_${imgIdx}.jpg`;
-        const uploadUrl = `${supabaseBaseUrl}/storage/v1/object/${bucket}/${fileName}`;
-
-        const upRes = await sbFetch(uploadUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'image/jpeg' },
-          body: blob
-        });
-
-        if (upRes.ok) {
-          const publicUrl = `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}`;
-          uploadedPhotos.push({ category, url: publicUrl });
-        } else {
-          const errTxt = await upRes.text().catch(() => '');
-          // 14.12: התמונה כבר בשרת (שליחה כפולה באותו רגע) – מצרפים אותה לדיווח במקום לדלג עליה
-          if (upRes.status === 409 || /KeyAlreadyExists|"Duplicate"|"statusCode":"409"/.test(errTxt)) {
-            uploadedPhotos.push({ category, url: `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}` });
-          } else console.error('שגיאה בהעלאת תמונה ל-Storage:', errTxt);
+      const key = catIdx + '_' + imgIdx + '_' + strHash(String(images[imgIdx]));
+      if (st.m[key]) { uploadedPhotos.push({ category, url: st.m[key] }); continue; }   // כבר עלתה בניסיון קודם
+      if (netFails >= 3) continue;
+      const fileName = `${reportId}/${Date.now()}_${catIdx}_${imgIdx}.jpg`;
+      const publicUrl = `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}`;
+      for (let attempt = 0; attempt < 3 && netFails < 3; attempt++) {
+        try {
+          const res = await fetch(images[imgIdx]);
+          const blob = await ensureJpegBlob(await res.blob());
+          const upRes = await sbFetch(`${supabaseBaseUrl}/storage/v1/object/${bucket}/${fileName}`, {
+            method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob
+          });
+          netFails = 0;
+          const errTxt = upRes.ok ? '' : await upRes.text().catch(() => '');
+          // 409 = התמונה כבר בשרת (הניסיון הקודם הגיע, רק התשובה לא חזרה)
+          if (upRes.ok || upRes.status === 409 || /KeyAlreadyExists|"Duplicate"|"statusCode":"409"/.test(errTxt)) {
+            uploadedPhotos.push({ category, url: publicUrl });
+            st.m[key] = publicUrl; upSet(reportId, st);
+            break;
+          }
+          st.err = upRes.status;
+          console.error('שגיאה בהעלאת תמונה ל-Storage:', upRes.status + ' ' + errTxt);
+          if (upRes.status < 500 && upRes.status !== 429) break;   // השרת סירב – אין טעם לנסות שוב מיד
+        } catch (err) {
+          netFails++; st.err = 'net';
+          if (netFails >= 3 || attempt === 2) console.error('שגיאה בעיבוד או העלאת תמונה:', err);
         }
-      } catch (err) {
-        console.error('שגיאה בעיבוד או העלאת תמונה:', err);
+        await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
       }
     }
   }
+  upSet(reportId, st);
   return uploadedPhotos;
 }
 
@@ -2942,6 +2962,7 @@ async function _saveWorkRecord(out, ph) {
 
     if (supResponse.ok) {
       sent = uploadedPhotos.length >= photoCount && !incomplete;
+      if (sent) upSet(id, null); else { const u = upGet(id); u.posted = uploadedPhotos.length; upSet(id, u); }
       console.log('דיווח ותמונות נשלחו בהצלחה ל-Supabase!');
       if (!(prev && prev.sent) && !already) notifyAdmins('new_report');
     } else {
@@ -2999,7 +3020,7 @@ async function _saveWorkRecord(out, ph) {
 // שליחה אוטומטית של עבודות שמורות שלא נשלחו (בהעדר קליטה) – ברגע שחוזרת הקליטה
 let autoSendBusy = false;
 async function sendPendingWorks(manual) {
-  if (autoSendBusy || navigator.onLine === false || !getSess()) return;
+  if (autoSendBusy || savePromise || navigator.onLine === false || !getSess()) return;
   // 17.12: כל אפליקציה שולחת רק עבודות שנוצרו בה (שתיהן באותו מכשיר חולקות את אותו אחסון).
   // עבודה ישנה בלי סימון – שייכת לאפליקציה הרגילה.
   const pend = savedWorks.filter(w => w && w.sent === false && w.data && ((w.src || 'live') === WK_SRC));
@@ -3013,10 +3034,12 @@ async function sendPendingWorks(manual) {
         const { out, ph } = lines(w.data);
         const photoCount = ph.reduce((n, [, a]) => n + a.length, 0);
         const up = await uploadReportPhotos(w.id, ph, BASE, SB_KEY);
+        const u0 = upGet(w.id);
+        if (up.length < photoCount && u0.posted != null && up.length <= u0.posted) continue;   // אין תמונות חדשות – לא דורסים את מה שכבר באתר
         const d = w.data;
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
-        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d) } });
+        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d), ...(d.dept ? { dept: d.dept } : {}) } });
         const post = body => sbFetch(BASE + '/rest/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) });
         let r = await post(full);
         if (r.status === 409) {   // כבר קיימת שורה (שליחה חלקית קודמת) – מעדכנים אותה
@@ -3038,7 +3061,9 @@ async function sendPendingWorks(manual) {
           r = await post(extra);
           if (!r.ok) r = await post(base);
         }
+        if (r.ok && up.length < photoCount) { const u = upGet(w.id); u.posted = up.length; upSet(w.id, u); }
         if (r.ok && up.length >= photoCount) {
+          upSet(w.id, null);
           const cur = savedWorks.find(x => x.id === w.id);
           if (cur) { cur.sent = true; okCount++; }
           try { await idb('put', 'saved_works', savedWorks); } catch (e) {}
@@ -4009,12 +4034,14 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
       const rep = (e, w) => { try { window.__reportErr && window.__reportErr('PDF share ' + w + ': ' + ((e && e.name) || '') + ' ' + ((e && e.message) || e) + ' · ' + ds.length + ' קבצים · ' + Math.round(blobs.reduce((n, b) => n + b.size, 0) / 1024) + 'KB'); } catch (x) {} };
       // 17.12: באנדרואיד, כשההכנה לוקחת כמה שניות, הטלפון "שוכח" את הלחיצה ולא פותח את חלון השיתוף.
       // במקום "לחצו שוב" (שמכין הכול מחדש ונתקע שוב) – הקובץ כבר מוכן, ונפתח כפתור גדול שהלחיצה עליו משתפת מיד.
-      const tapToShare = a => new Promise(res => {
+      // 24.12: יש מכשירים שמסרבים לשתף בגלל שם הקובץ (Permission denied) גם בלחיצה ישירה – בלחיצה הבאה מנסים שם פשוט
+      const tapToShare = a0 => new Promise(res => {
+        let a = a0;
         const ov = document.createElement('div'); ov.className = 'shr-ov'; ov.dir = 'rtl';
         const go = document.createElement('button'); go.type = 'button'; go.className = 'shr-go'; go.textContent = '📤 הקובץ מוכן – לחצו כאן לשיתוף';
         const no = document.createElement('button'); no.type = 'button'; no.className = 'shr-no'; no.textContent = 'ביטול';
         const end = r => { ov.remove(); res(r); };
-        go.onclick = () => { navigator.share({ files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { rep(e, 'tap'); toast('השיתוף נכשל: ' + ((e && e.message) || (e && e.name) || e)); } end('fail'); }); };
+        go.onclick = () => { navigator.share({ files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { rep(e, a === plain ? 'tap-plain' : 'tap'); if (a !== plain && navigator.canShare({ files: plain })) { a = plain; go.textContent = '📤 לחצו שוב לשיתוף'; return; } toast('השיתוף נכשל: ' + ((e && e.message) || (e && e.name) || e)); } end('fail'); }); };
         no.onclick = () => end('cancel');
         ov.append(go, no); document.body.appendChild(ov);
       });
@@ -5778,7 +5805,7 @@ details.more-row[open]>summary{color:inherit}
    עכשיו: במסך הבית מופיעה הודעה אדומה "X דיווחים לא נשלחו", עם כפתור "התחבר מחדש" (אם ההתחברות פגה) או "שלח עכשיו". */
 (() => {
   const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…', 'הדיווח הגיע לאתר. תמונות שעוד לא עלו:': 'Отчёт на сайте. Осталось загрузить фото:', 'ממשיך לשלוח לבד – אפשר להמשיך לעבוד': 'Отправляется автоматически – можно работать дальше', 'הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה': 'Он сохранён в телефоне и отправится сам при хорошей связи' }); } catch (e) {}
   let busy = false;
   function paint() {
     try {
@@ -5789,24 +5816,27 @@ details.more-row[open]>summary{color:inherit}
       const anchor = document.querySelector('#app .hero');
       if (!home || !anchor || !n) { if (old) old.remove(); return; }
       const noSess = !getSess();
-      const sig = n + '|' + noSess + '|' + busy;
+      const sending = busy || autoSendBusy;
+      const one = n === 1 ? savedWorks.find(w => w && w.sent === false && w.data && ((w.src || 'live') === src)) : null;
+      const us = one ? upGet(one.id) : {}, miss = us.posted != null ? Math.max(0, (us.need || 0) - Object.keys(us.m || {}).length) : 0;
+      const sig = n + '|' + noSess + '|' + sending + '|' + miss;
       if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
       if (old) old.remove();
       const box = document.createElement('div'); box.id = 'unsent-box'; box.dataset.sig = sig; box.dir = 'rtl';
       const t = document.createElement('b');
       t.textContent = '⚠️ ' + (n === 1 ? tr('דיווח אחד לא נשלח לאתר') : n + ' ' + tr('דיווחים לא נשלחו לאתר'));
-      const sm = document.createElement('small'); sm.textContent = noSess ? tr('ההתחברות פגה – צריך להתחבר מחדש') : tr('הם שמורים בטלפון בלבד');
+      const sm = document.createElement('small'); sm.textContent = noSess ? tr('ההתחברות פגה – צריך להתחבר מחדש') : sending ? tr('ממשיך לשלוח לבד – אפשר להמשיך לעבוד') : miss ? tr('הדיווח הגיע לאתר. תמונות שעוד לא עלו:') + ' ' + miss : n === 1 ? tr('הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה') : tr('הם שמורים בטלפון בלבד');
       t.appendChild(sm);
       const b = document.createElement('button'); b.type = 'button';
-      b.textContent = busy ? tr('שולח…') : noSess ? tr('התחבר מחדש') : tr('שלח עכשיו');
+      b.textContent = sending ? tr('שולח…') : noSess ? tr('התחבר מחדש') : tr('שלח עכשיו');
       b.onclick = async () => {
-        if (busy) return;
+        if (busy || autoSendBusy) return;
         if (!getSess()) { try { showLogin(); } catch (e) {} return; }
         busy = true; paint();
         try { await sendPendingWorks(true); } catch (e) {}
         busy = false; paint();
         const left = (savedWorks || []).filter(w => w && w.sent === false && w.data && ((w.src || 'live') === src)).length;
-        if (left) toast(navigator.onLine === false ? 'אין קליטה – נסה שוב כשתהיה קליטה' : 'חלק מהדיווחים עדיין לא נשלחו – נסה שוב בעוד רגע');
+        if (left) toast(navigator.onLine === false ? 'אין קליטה – נסה שוב כשתהיה קליטה' : (() => { const e = (savedWorks || []).filter(w => w && w.sent === false).map(w => upGet(w.id).err).find(x => x && x !== 'net'); return e ? 'השרת לא קיבל תמונה (קוד ' + e + ') – צלם מסך ושלח למנהל' : 'הקליטה חלשה – מה שעלה נשמר, והשאר יישלח לבד'; })());
       };
       box.append(t, b);
       anchor.parentNode.insertBefore(box, anchor);   // מעל הכותרת – הדבר הראשון שהטכנאי רואה
