@@ -653,6 +653,16 @@ input::-webkit-date-and-time-value {
   box-shadow: var(--ring);
 }
 .rw:last-child { margin-bottom: 0; }
+.rw-x { float: left; border: 0; background: none; color: #d1293d; font: inherit; font-weight: 600; padding: 8px 10px; margin: -8px -6px; min-height: 40px; cursor: pointer; }
+.rng { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+.rng input { text-align: center; min-width: 0; }
+.sel { width: 100%; min-height: 50px; font: inherit; font-size: 17px; font-weight: 600; color: inherit; background: var(--fill, rgba(120,120,128,.12)); border: 1px solid var(--sep); border-radius: 12px; padding: 0 14px; direction: rtl; }
+.sel option { color: #111; background: #fff; }
+.sel.empty { font-weight: 400; opacity: .75; }
+.rw-w:empty { display: none; }
+.rw-w { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #d1293d; color: #fff; font-weight: 600; }
+.rw-s.bad { color: #e5484d; opacity: 1; }
+.rw-s { margin: 12px 2px 10px; font-weight: 600; }
 .rw > .t {
   color: var(--ac);
   font-weight: 700;
@@ -1237,7 +1247,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.24-6';
+const APP_VER = '2026.12.24-7';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -1552,10 +1562,56 @@ const locPil = () => R().clPillar && S.ks === 'קלוז׳ר' && S.wk !== 'תחז
 // HOT הקמות קלוז׳ר: החלונית אחרי בחירת מיקום (כולל אחר) היא מספר הקלוז׳ר של הוט
 const HOT_CL_LBL = 'מספר קלוז׳ר (הוט)';
 const hotClNum = () => R().coClNumLabel && S.wk === 'הקמות' && S.ks === 'קלוז׳ר';
+/* 23.12 ציר הזנה ב-IBC וב-UNIGAEA: איזה סיבים חוברו. מהנתונים האלה מפת התשתיות באתר הניהול משרטטת את הקלוז׳ר לבד.
+   נשאל רק כשיש היתוכים. "אחד לאחד" = סיב 1 לסיב 1 וכן הלאה, בכל כמות (12, 144, 288…): בין שני כבלים, בכבל אחד שעובר, או כבל גדול שמתחלק בדיוק לכבלים האחרים לפי הסדר.
+   בכל מצב אחר – פירוט. משלושה כבלים – גם לאיזה גוב ההסתעפות. */
+const FIB_CO = ['IBC', 'UNIGAEA'], FIB_ALL = 'אחד לאחד', FIB_PART = 'אחרת, אפרט';
+const fibOn = () => FIB_CO.includes(S.co) && S.wk === 'ציר הזנה' && +S.fus > 0 && S.nc != null && S.nc !== '';
+const fibCabs = () => (S.cables || []).slice(0, S.nc || 0).filter(c => c && c.n);
+// חיבור אחד לאחד: רשימת [כבל, מ-, עד-, כבל, מ-, עד-], או null כשאי אפשר לדעת לבד
+const fibPlan = () => { const c = fibCabs(), n = +S.fus; if (!n || !c.length || c.length < S.nc) return null;
+  if (c.length <= 2) return [[c[0].n, 1, n, (c[1] || c[0]).n, 1, n]];
+  const all = c.reduce((s, x) => s + (+x.t || 0), 0), big = c.filter(x => +x.t === n && all - n === n); if (big.length !== 1) return null;
+  let p = 1; return c.filter(x => x !== big[0]).map(x => { const q = [big[0].n, p, p + +x.t - 1, x.n, 1, +x.t]; p += +x.t; return q; }); };
+const fibTxt = () => (fibPlan() || []).map(q => 'כבל ' + q[0] + ' סיבים ' + q[1] + '-' + q[2] + ' אל כבל ' + q[3] + ' סיבים ' + q[4] + '-' + q[5]).join(', ');
+const fibRows = () => fibOn() && (!fibPlan() || S.fbq === FIB_PART);
+const fibRange = s => { const m = /^(\d+)(?:-(\d+))?$/.exec(String(s || '').trim()); if (!m) return null; const a = +m[1], b = +(m[2] || m[1]); return a > 0 && b >= a && b <= 1728 ? [a, b] : null; };
+const fibLen = s => { const g = fibRange(s); return g ? g[1] - g[0] + 1 : 0; };
+const fibSide = (r, c, s) => { const g = fibRange(r[s]); if (!g) return 'מלא מסיב ועד סיב'; const k = fibCabs().find(x => x.n === r[c]); return k && +k.t && g[1] > +k.t ? 'בכבל ' + k.n + ' יש רק ' + k.t + ' סיבים' : ''; };
+const fibAllChk = () => { if (S.fbq !== FIB_ALL) return ''; const k = fibCabs().filter(c => +c.t && +c.t < +S.fus && S.nc < 3)[0]; return k ? 'רשמת ' + S.fus + ' היתוכים, אבל בכבל ' + k.n + ' יש רק ' + k.t + ' סיבים. בדוק את סוג הכבל או את כמות ההיתוכים' : ''; };
+// סיב שכבר חובר בחיבור קודם באותו כבל. j = מספר השורה; מחזיר הודעה שמוצגת מיד בתוך החיבור, וגם חוסמת את "המשך"
+const fibDup = j => {
+  const a = S.fbs || [], me = a[j]; if (!me) return '';
+  for (const [c, s] of [['a', 'at'], ['b', 'bt']]) { const g = fibRange(me[s]); if (!g || !me[c]) continue;
+    let free = fibCabs().filter(z => z.n === me[c]).length;   // אותו כבל רשום פעמיים = שני קצוות שלו בקלוז׳ר
+    for (let k = 0; k < j; k++) for (const [d, u] of [['a', 'at'], ['b', 'bt']]) { const q = a[k], w = q && q[d] === me[c] ? fibRange(q[u]) : null; if (!w || (q.a === q.b && me.a === me.b && s !== u)) continue;
+      const x = Math.max(g[0], w[0]), y = Math.min(g[1], w[1]); if (x <= y && --free < 1) return 'בכבל ' + me[c] + ' סיבים ' + x + '-' + y + ' כבר תפוסים בחיבור ' + (k + 1); } }
+  return ''; };
+const fibRowWarn = j => { const q = (S.fbs || [])[j] || {}, A = fibRange(q.at), B = fibRange(q.bt); return fibDup(j) || (A && q.a && fibSide(q, 'a', 'at')) || (B && q.b && fibSide(q, 'b', 'bt')) || (A && B && fibLen(q.at) !== fibLen(q.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : ''); };
+const fibSumChk = () => {
+  const n = S.fbn || 0, a = (S.fbs || []).slice(0, n); if (!a.length) return '';
+  for (let j = 1; j < n; j++) { const m = fibDup(j); if (m) return 'חיבור ' + (j + 1) + ': ' + m; }
+  if (a.some(r => !fibRange(r.at) || !fibRange(r.bt))) return '';
+  const sum = fibDone(); return sum !== +S.fus ? 'בשורות רשומים ' + sum + ' סיבים, אבל רשמת ' + S.fus + ' היתוכים' : '';
+};
+const fibDone = () => (S.fbs || []).slice(0, S.fbn || 0).reduce((n, r) => n + fibLen(r.at), 0);
+const FIB = () => {
+  if (fibRows() && !S.fbn) S.fbn = 1;   // נפתחת שורה אחת; עוד שורות בכפתור "עוד חיבור" – בלי לספור מראש
+  const nums = [...new Set(fibCabs().map(c => c.n))], one = nums.length < 2;
+  // "מכבל" – כבל אחד; "לכבל" – רק הכבלים האחרים (נבחר לבד כשיש רק אחד)
+  const side = (k, l) => nums.length ? f(k, 'choice', l, { o: nums, sel: 1, ...(k === 'b' ? { show: q => !q || !!q.a, of: q => one ? nums : nums.filter(n => n !== q.a) } : {}), chk: (v, q) => !nums.includes(v) ? 'בחר כבל מהרשימה' : k === 'b' && !one && v === q.a ? 'בחר כבל אחר מ"מכבל"' : '' }) : f(k, 'num', l, { alpha: true, ph: 'מספר כבל' });
+  const rng = (k, c) => f(k, 'num', q => 'סיבים' + (q && q[c] && nums.length ? ' בכבל ' + q[c] : ''), { show: q => !q || !nums.length || !!q[c], dash: true, rng: 1, chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
+  return [
+    f('fbq', 'choice', () => 'איך חוברו הכבלים?' + (S.fbq === FIB_ALL && fibTxt() ? ' (' + fibTxt() + ')' : ''), { o: [FIB_ALL, FIB_PART], show: () => fibOn() && !!fibPlan(), chk: fibAllChk }),
+    f('fbs', 'rows', 'חיבור', { n: 'fbn', show: fibRows, chk: fibSumChk, warn: fibRowWarn, more: 'עוד חיבור', sum: () => 'נרשמו ' + fibDone() + ' מתוך ' + S.fus + ' היתוכים' + (fibDone() > +S.fus ? ', יותר מדי' : ''), cols: [side('a', 'מכבל'), rng('at', 'a'), side('b', 'לכבל'), rng('bt', 'b')] }),
+    f('fbto', 'num', 'לאיזה גוב ההסתעפות? (לא חובה)', { opt: 1, show: () => fibOn() && S.nc > 2 })
+  ];
+};
 const CL = () => [
   { title: 'מיקום', fields: [f('loc', 'choice', () => locPil() ? (bellOk() ? 'גוב, עמוד, פילר או פעמון' : 'גוב, עמוד או פילר') : 'גוב או עמוד', { get o() { return locPil() ? (bellOk() ? ['גוב', 'עמוד', 'פילר', 'פעמון', 'אחר'] : ['גוב', 'עמוד', 'פילר', 'אחר']) : ['גוב', 'עמוד', 'אחר']; } }), f('locNum', 'num', () => hotClNum() ? HOT_CL_LBL : 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' || S.loc === 'פילר' || S.loc === 'פעמון' || (S.loc === 'אחר' && hotClNum()) }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
   { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => R().clWindowWorks.includes(S.wk) && CT_INST.includes(S.ct) })] },
   { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return R().cableDash; }, get alpha() { return R().cableAlphaWorks.includes(S.wk); }, get lets() { return this.alpha ? '' : R().cableLets || ''; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.lets ? 'ספרות, מקף והאותיות ' + this.lets.split('').join(' ') : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
+  ...(fibOn() ? [{ title: 'חיבור בין הכבלים', fields: FIB() }] : []),
   { title: 'תמונות', fields: PH([...CL_PH, ...(R().clExtraPhotos[S.wk] || [])]) },
   NOTES
 ];
@@ -1922,12 +1978,14 @@ function need(fs, o, out, pre = '') {
     if (x.t === 'rows') {
       const n = S[x.n] || 0;
       for (let j = 0; j < n; j++) need(x.cols, (v || [])[j] || {}, out, x.l + ' ' + (j + 1) + ': ');
+      if (x.chk && x.chk(v, o)) out.push(x.chk(v, o));
     }
     else if (x.t === 'photo') { if (!(v && v.length)) out.push('חסרה תמונה בקטגוריה: ' + L); }
     else if (x.t === 'multi') { if (!(v && v.length)) out.push('יש לבחור לפחות פעולה אחת'); }
-    else if (x.t === 'count') { if (v === undefined || v === null || v === '') out.push('יש לבחור ' + L); }
+    else if (x.t === 'count') { if (v === undefined || v === null || v === '') out.push('יש לבחור ' + L); else if (x.chk && x.chk(v, o)) out.push(x.chk(v, o)); }
     else if (v && !x.alpha && dashOk(x) && !/\d/.test(v)) out.push('נא להזין מספר תקין (ספרות, ומקף אם צריך): ' + L);
     else if (!v || !String(v).trim()) out.push(x.t === 'choice' ? 'יש לבחור: ' + L : x.t === 'num' ? 'נא להזין מספר: ' + L : 'נא למלא: ' + L);
+    else if (x.chk && x.chk(v, o)) out.push(pre + x.chk(v, o));
   }
 }
 
@@ -2082,7 +2140,10 @@ function fld(x, o) {
   );
   let b;
   if (x.t === 'choice') {
-    b = h('div', { cls: 'ch' }, x.o.map(v => {
+    const ops = x.of ? x.of(o) : x.o;
+    if (x.of) { if (o[x.k] && !ops.includes(o[x.k])) delete o[x.k]; if (!o[x.k] && ops.length === 1) o[x.k] = ops[0]; }
+    b = x.sel ? h('select', { cls: 'sel' + (o[x.k] ? '' : ' empty'), 'aria-label': lab(x, o), onchange: e => { if (e.target.value) o[x.k] = e.target.value; else delete o[x.k]; draw(); } },
+      h('option', { value: '', ...(o[x.k] ? {} : { selected: 'selected' }) }, 'בחר כבל'), ops.map(v => h('option', { value: v, ...(o[x.k] === v ? { selected: 'selected' } : {}) }, v))) : h('div', { cls: 'ch' }, ops.map(v => {
       const active = o[x.k] === v;
       return h('button', { type: 'button', cls: 'bt' + (active ? ' on' : ''), onclick: () => { o[x.k] = v; draw(); } },
         h('span', {}, v),
@@ -2122,10 +2183,18 @@ function fld(x, o) {
     a.length = n;
     b = n ? h('div', {}, a.map((r, j) =>
       h('div', { cls: 'rw' },
-        h('div', { cls: 't' }, x.l + ' ' + (j + 1)),
-        x.cols.filter(c => vis(c, r)).map(c => fld(c, r))
+        h('div', { cls: 't' }, x.l + ' ' + (j + 1), x.more && n > 1 ? h('button', { type: 'button', cls: 'rw-x', onclick: () => { a.splice(j, 1); S[x.n] = n - 1; draw(); } }, 'הסר') : null),
+        x.cols.filter(c => vis(c, r)).map(c => fld(c, r)),
+        x.warn ? h('div', { cls: 'rw-w', role: 'alert' }, x.warn(j)) : null
       )
     )) : h('div', { cls: 'sub-muted' }, 'יש לבחור כמות למעלה');
+    if (x.more && n) {
+      const sm = h('div', { cls: 'sub-muted rw-s' }, x.sum ? x.sum() : '');
+      b.append(sm, ...(n < 12 ? [h('button', { type: 'button', cls: 'btn ghost', onclick: () => { S[x.n] = n + 1; draw(); } }, '+ ' + x.more)] : []));
+      const live = () => { const W = x.warn ? a.map((_, j) => x.warn(j)) : []; b.querySelectorAll('.rw-w').forEach((e, j) => { if (e.textContent !== W[j]) e.textContent = W[j]; });
+        const s = x.sum ? x.sum() : ''; sm.textContent = W.some(Boolean) ? 'יש טעות בחיבורים, צריך לתקן' : s; sm.classList.toggle('bad', W.some(Boolean) || /יותר מדי/.test(s)); };
+      live(); b.addEventListener('input', live);
+    }
   } else if (x.t === 'photo') {
     const mk = (txt, ic, cap) => {
       const inp = h('input', {
@@ -2146,6 +2215,16 @@ function fld(x, o) {
       )) : null,
       h('div', { cls: 'r2' + (p.length ? ' sm' : '') }, mk('צילום', ICONS.cam, 1), mk('גלריה', ICONS.img, 0))
     );
+  } else if (x.rng) {
+    // טווח סיבים: שני שדות עם מקלדת מספרים. נשמר כטקסט אחד, למשל 1-72
+    const p2 = String(o[x.k] || '').split('-'), fv = svgIcon(ICONS.check, 14), ok = () => { const [a, z] = String(o[x.k] || '').split('-').map(Number); return a > 0 && z >= a; };
+    fv.setAttribute('class', 'fv' + (ok() ? ' on' : '')); if (L.firstChild) L.firstChild.append(fv);
+    const mk = (l, v) => { const e = h('input', { type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, 'aria-label': l + ' – ' + lab(x, o), placeholder: l }); e.value = v || ''; e.setAttribute('enterkeyhint', 'next'); return e; };
+    const A = mk('מסיב', p2[0]), Z = mk('עד סיב', p2[1]);
+    const up = () => { [A, Z].forEach(e => { const q = e.value.replace(/\D/g, ''); if (q !== e.value) e.value = q; }); o[x.k] = A.value || Z.value ? A.value + '-' + Z.value : ''; fv.classList.toggle('on', ok()); if (ok()) { const g = A.closest('.field-group'); if (g) g.classList.remove('miss'); } updSP(); sd(); };
+    A.oninput = Z.oninput = up;
+    [A, Z].forEach(e => e.addEventListener('keydown', ev => { if (ev.key !== 'Enter') return; ev.preventDefault(); const a = [...document.querySelectorAll('#app input:not([type=file]):not([type=search]), #app textarea')], nx = a[a.indexOf(e) + 1]; if (nx) nx.focus(); else e.blur(); }));
+    b = h('div', { cls: 'rng' }, A, h('span', {}, 'עד'), Z);
   } else {
     const ip = h(x.t === 'area' ? 'textarea' : 'input', {
       type: x.t === 'date' ? 'date' : 'text',
@@ -2573,7 +2652,11 @@ window.I18N_RU = {
   'צילום': 'Камера', 'גלריה': 'Галерея', 'תיבות דואר': 'Почтовые ящики'
 };
 /* ==/SHARED:ru== */
-try { Object.assign(window.I18N_RU, { 'סריקה': 'Скан', 'כוונו את המצלמה לברקוד שעל המדבקה': 'Наведите камеру на штрихкод на наклейке', 'ביטול': 'Отмена', 'תמונת קלוז׳ר תלוי': 'Фото подвешенной муфты', 'תמונת מגש היתוכים כולל דיגלונים': 'Фото сплайс-кассеты с диглонами', 'צילום כבלים ודיגלונים בקלוז׳ר': 'Фото кабелей и диглонов в муфте', 'שם הרחוב בלבד, בלי מספרים': 'Только название улицы, без цифр' }); } catch (e) {}
+try { Object.assign(window.I18N_RU, { 'חיבור בין הכבלים': 'Соединение кабелей', 'איך חוברו הכבלים?': 'Как соединены кабели?', 'אחד לאחד': 'Один к одному', 'אחרת, אפרט': 'Иначе, укажу', ' אל כבל ': ' в кабель ', 'אבל בכבל': 'но в кабеле', 'יש רק': 'только', 'בדוק את סוג הכבל או את כמות ההיתוכים': 'Проверьте тип кабеля или число сварок', 'עוד חיבור': 'Ещё соединение', 'הסר': 'Удалить', 'נרשמו': 'Указано', 'יותר מדי': 'слишком много', 'כבר תפוסים בחיבור': 'уже заняты в соединении', 'יש טעות בחיבורים, צריך לתקן': 'Есть ошибка в соединениях, исправьте', 'מתוך': 'из', 'היתוכים': 'сварок', 'בחר כבל אחר מ"מכבל"': 'Выберите другой кабель',
+  'חיבור': 'Соединение', 'מכבל': 'Из кабеля', 'לכבל': 'В кабель', 'סיבים': 'Волокна', 'למשל 1-24': 'напр. 1-24', 'לאיזה גוב ההסתעפות? (לא חובה)': 'К какому колодцу ответвление? (необязательно)',
+  'מלא מסיב ועד סיב': 'Заполните: с волокна и по волокно', 'מסיב': 'С', 'עד סיב': 'По', 'מספר הסיבים לא זהה בשני הצדדים': 'Число волокон с двух сторон не совпадает', 'בחר כבל מהרשימה': 'Выберите кабель из списка',
+  'רשומים פעמיים': 'указаны дважды', 'בשורות רשומים': 'В строках указано', 'סיבים, אבל רשמת': 'волокон, а сварок указано', 'סיבים בכבל': 'Волокна в кабеле',
+  'סריקה': 'Скан', 'כוונו את המצלמה לברקוד שעל המדבקה': 'Наведите камеру на штрихкод на наклейке', 'ביטול': 'Отмена', 'תמונת קלוז׳ר תלוי': 'Фото подвешенной муфты', 'תמונת מגש היתוכים כולל דיגלונים': 'Фото сплайс-кассеты с диглонами', 'צילום כבלים ודיגלונים בקלוז׳ר': 'Фото кабелей и диглонов в муфте', 'שם הרחוב בלבד, בלי מספרים': 'Только название улицы, без цифр' }); } catch (e) {}
 /* ===== ממשק ברוסית – רק למשתמש שהוגדרה לו שפה רוסית באתר הניהול =====
    מתרגם רק את מה שמוצג על המסך. הערכים, הדיווח, ה-PDF והוואטסאפ נשארים בעברית. */
 const I18N = (() => {
