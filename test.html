@@ -1247,7 +1247,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.24-1';
+const APP_VER = '2026.12.24-2';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -2355,6 +2355,25 @@ async function fetchT(url, opts, ms) {
   try { return await fetch(url, { ...opts, signal: c.signal }); } finally { clearTimeout(t); }
 }
 /* סוף שליחה יציבה */
+/* 24.12 סיבת כישלון: לכל דיווח שלא נשלח נשמרת הסיבה (fa_up[id].fail), מוצגת לטכנאי בתיבה האדומה ונרשמת ב"שגיאות מהאפליקציה" עם מספר הדיווח.
+   k: net = אין תשובה מהרשת · photo = השרת לא קיבל תמונה · data = השרת לא קיבל את הדיווח · part = הדיווח כבר באתר ואי אפשר להשלים אותו · app = תקלה באפליקציה · img = קובץ תמונה פגום */
+const isNetErr = e => !!e && (e.name === 'AbortError' || /Failed to fetch|Load failed|NetworkError|network|timed? ?out|offline|connection|cancell?ed|hostname/i.test(String(e.message || '')));
+const FAIL_TX = { net: 'הקליטה נפלה באמצע השליחה', photo: 'השרת לא קיבל תמונה', data: 'השרת לא קיבל את הדיווח', part: 'הדיווח כבר באתר, והשלמת התמונות נדחתה', app: 'תקלה באפליקציה', img: 'תמונה פגומה בטלפון' };
+const failTr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
+const failTxt = f => f ? failTr(FAIL_TX[f.k] || FAIL_TX.app) + (f.s ? ' (' + failTr('קוד') + ' ' + f.s + ')' : '') : '';
+function sendFail(id, k, s, txt, auto, m) {
+  try {
+    s = +s || 0; txt = String(txt || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const u = upGet(id), key = k + '|' + s + '|' + new Date().toISOString().slice(0, 10);
+    u.fail = { k, s };
+    const log = u.flog !== key && (k !== 'net' || (auto && navigator.onLine !== false));   // אותה סיבה – פעם ביום לדיווח; שמירה רגילה בלי קליטה אינה תקלה
+    if (log) u.flog = key;
+    upSet(id, u);
+    if (log && window.__reportErr) window.__reportErr('דיווח ' + id + ' לא נשלח: ' + FAIL_TX[k] + (s ? ' (קוד ' + s + ')' : '') + (m ? ' · ' + m : '') + (txt ? ' · ' + txt : ''));
+  } catch (e) {}
+}
+// סיבת הכישלון כשהדיווח עצמו עבר אבל חסרות תמונות
+const failPhotos = (id, got, need, auto) => { const u = upGet(id), e = u.err; sendFail(id, !e ? 'app' : e === 'net' ? 'net' : e === 'img' ? 'img' : 'photo', e, u.errTx, auto, 'עלו ' + got + ' מתוך ' + need + ' תמונות'); };
 let tokBusy = null;
 function authToken() {   // רענון התחברות אחד בכל פעם – שניים במקביל עלולים לנתק את המשתמש
   if (!tokBusy) tokBusy = _authToken().finally(() => { tokBusy = null; });
@@ -2791,7 +2810,7 @@ async function ensureJpegBlob(blob) {
 
 async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
   const uploadedPhotos = [], bucket = 'report-photos';
-  const st = upGet(reportId); st.m = st.m || {}; delete st.err;
+  const st = upGet(reportId); st.m = st.m || {}; delete st.err; delete st.errTx;
   st.need = ph.reduce((n, [, a]) => n + a.length, 0);
   let netFails = 0;   // 3 כשלי רשת ברצף – עוצרים וממשיכים בניסיון הבא מאותה נקודה
   for (let catIdx = 0; catIdx < ph.length; catIdx++) {
@@ -2803,9 +2822,11 @@ async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
       const fileName = `${reportId}/${Date.now()}_${catIdx}_${imgIdx}.jpg`;
       const publicUrl = `${supabaseBaseUrl}/storage/v1/object/public/${bucket}/${fileName}`;
       for (let attempt = 0; attempt < 3 && netFails < 3; attempt++) {
+        let local = true;   // עד כאן התמונה נקראת מהטלפון, בלי רשת
         try {
           const res = await fetch(images[imgIdx]);
           const blob = await ensureJpegBlob(await res.blob());
+          local = false;
           const upRes = await sbFetch(`${supabaseBaseUrl}/storage/v1/object/${bucket}/${fileName}`, {
             method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob
           });
@@ -2817,12 +2838,13 @@ async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
             st.m[key] = publicUrl; upSet(reportId, st);
             break;
           }
-          st.err = upRes.status;
-          console.error('שגיאה בהעלאת תמונה ל-Storage:', upRes.status + ' ' + errTxt);
+          st.err = upRes.status; st.errTx = category + ' · ' + errTxt.slice(0, 200);
+          console.info('העלאת תמונה לא עברה:', upRes.status + ' ' + errTxt);   // הסיבה נרשמת פעם אחת עם מספר הדיווח – sendFail
           if (upRes.status < 500 && upRes.status !== 429) break;   // השרת סירב – אין טעם לנסות שוב מיד
         } catch (err) {
-          netFails++; st.err = 'net';
-          if (netFails >= 3 || attempt === 2) console.error('שגיאה בעיבוד או העלאת תמונה:', err);
+          if (!local) { netFails++; st.err = 'net'; delete st.errTx; }
+          else { st.err = 'img'; st.errTx = category + ' · ' + (err && err.message || err); break; }   // התמונה עצמה פגומה – ניסיון נוסף לא יעזור
+          console.info('העלאת תמונה לא עברה:', err);
         }
         await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
       }
@@ -3032,7 +3054,7 @@ async function _saveWorkRecord(out, ph) {
       }
       // גם אם ההשלמה לא עברה – הדיווח עצמו כבר בשרת, ולא שולחים אותו שוב כחדש
       supResponse = { ok: true, status: 200, text: async () => '' };
-      if (!done) { incomplete = true; console.warn('הדיווח כבר בשרת; השלמת תמונות/פרטים לא עברה – יישלח שוב אוטומטית'); }
+      if (!done) { incomplete = true; console.info('הדיווח כבר בשרת; השלמת תמונות/פרטים לא עברה'); }
     }
     if (!supResponse.ok) {
       console.warn('שליחה מלאה נכשלה, מנסה בלי פרטי העבודה:', await supResponse.text());
@@ -3045,14 +3067,14 @@ async function _saveWorkRecord(out, ph) {
 
     if (supResponse.ok) {
       sent = uploadedPhotos.length >= photoCount && !incomplete;
-      if (sent) upSet(id, null); else { const u = upGet(id); u.posted = uploadedPhotos.length; upSet(id, u); }
+      if (sent) upSet(id, null); else { const u = upGet(id); u.posted = uploadedPhotos.length; upSet(id, u); if (incomplete) sendFail(id, 'part', 0, '', false); else failPhotos(id, uploadedPhotos.length, photoCount, false); }
       console.log('דיווח ותמונות נשלחו בהצלחה ל-Supabase!');
       if (!(prev && prev.sent) && !already) notifyAdmins('new_report');
     } else {
-      console.error('שגיאה בשליחה ל-Supabase:', await supResponse.text());
+      sendFail(id, 'data', supResponse.status, await supResponse.text().catch(() => ''), false);
     }
   } catch (apiError) {
-    console.error('בעיית תקשורת מול מסד הנתונים:', apiError);
+    console.info('השליחה לא הושלמה:', apiError); sendFail(id, isNetErr(apiError) ? 'net' : 'app', 0, isNetErr(apiError) ? '' : apiError && apiError.message, false);
   }
 
   const record = {
@@ -3118,7 +3140,7 @@ async function sendPendingWorks(manual) {
         const photoCount = ph.reduce((n, [, a]) => n + a.length, 0);
         const up = await uploadReportPhotos(w.id, ph, BASE, SB_KEY);
         const u0 = upGet(w.id);
-        if (up.length < photoCount && u0.posted != null && up.length <= u0.posted) continue;   // אין תמונות חדשות – לא דורסים את מה שכבר באתר
+        if (up.length < photoCount && u0.posted != null && up.length <= u0.posted) { failPhotos(w.id, up.length, photoCount, true); continue; }   // אין תמונות חדשות – לא דורסים את מה שכבר באתר
         const d = w.data;
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
@@ -3139,12 +3161,13 @@ async function sendPendingWorks(manual) {
               if (q.ok) { const rows = await q.json().catch(() => []); done = Array.isArray(rows) ? rows.length : 0; }
             } catch (e) {}
           }
-          r = { ok: done > 0, status: done > 0 ? 200 : 403 };
+          r = { ok: done > 0, status: done > 0 ? 200 : 403, part: !done };
         } else if (!r.ok) {
           r = await post(extra);
           if (!r.ok) r = await post(base);
         }
-        if (r.ok && up.length < photoCount) { const u = upGet(w.id); u.posted = up.length; upSet(w.id, u); }
+        if (!r.ok) sendFail(w.id, r.part ? 'part' : 'data', r.part ? 0 : r.status, r.part ? '' : await r.text().catch(() => ''), true);
+        if (r.ok && up.length < photoCount) { const u = upGet(w.id); u.posted = up.length; upSet(w.id, u); failPhotos(w.id, up.length, photoCount, true); }
         if (r.ok && up.length >= photoCount) {
           upSet(w.id, null);
           const cur = savedWorks.find(x => x.id === w.id);
@@ -3152,7 +3175,7 @@ async function sendPendingWorks(manual) {
           try { await idb('put', 'saved_works', savedWorks); } catch (e) {}
           notifyAdmins('new_report');
         }
-      } catch (e) { console.warn('שליחה אוטומטית נכשלה:', e); }
+      } catch (e) { console.info('שליחה אוטומטית לא עברה:', e); sendFail(w.id, isNetErr(e) ? 'net' : 'app', 0, isNetErr(e) ? '' : e && e.message, true); }
     }
   } finally { autoSendBusy = false; }
   if (okCount) {
@@ -5888,7 +5911,7 @@ details.more-row[open]>summary{color:inherit}
    עכשיו: במסך הבית מופיעה הודעה אדומה "X דיווחים לא נשלחו", עם כפתור "התחבר מחדש" (אם ההתחברות פגה) או "שלח עכשיו". */
 (() => {
   const tr = k => (typeof I18N !== 'undefined' && I18N.t ? I18N.t(k) : k);
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…', 'הדיווח הגיע לאתר. תמונות שעוד לא עלו:': 'Отчёт на сайте. Осталось загрузить фото:', 'ממשיך לשלוח לבד – אפשר להמשיך לעבוד': 'Отправляется автоматически – можно работать дальше', 'הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה': 'Он сохранён в телефоне и отправится сам при хорошей связи' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…', 'הדיווח הגיע לאתר. תמונות שעוד לא עלו:': 'Отчёт на сайте. Осталось загрузить фото:', 'הקליטה נפלה באמצע השליחה': 'Связь пропала во время отправки', 'השרת לא קיבל תמונה': 'Сервер не принял фото', 'השרת לא קיבל את הדיווח': 'Сервер не принял отчёт', 'הדיווח כבר באתר, והשלמת התמונות נדחתה': 'Отчёт уже на сайте, но дополнить фото не удалось', 'תקלה באפליקציה': 'Ошибка приложения', 'תמונה פגומה בטלפון': 'Повреждённое фото в телефоне', 'קוד': 'код', 'סיבה:': 'Причина:', 'הסיבה נשלחה למנהל': 'Причина отправлена менеджеру', 'ממשיך לשלוח לבד – אפשר להמשיך לעבוד': 'Отправляется автоматически – можно работать дальше', 'הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה': 'Он сохранён в телефоне и отправится сам при хорошей связи' }); } catch (e) {}
   let busy = false;
   function paint() {
     try {
@@ -5902,14 +5925,17 @@ details.more-row[open]>summary{color:inherit}
       const sending = busy || autoSendBusy;
       const one = n === 1 ? savedWorks.find(w => w && w.sent === false && w.data && ((w.src || 'live') === src)) : null;
       const us = one ? upGet(one.id) : {}, miss = us.posted != null ? Math.max(0, (us.need || 0) - Object.keys(us.m || {}).length) : 0;
-      const sig = n + '|' + noSess + '|' + sending + '|' + miss;
+      const why = noSess || sending ? '' : [...new Set((savedWorks || []).filter(w => w && w.sent === false && w.data && ((w.src || 'live') === src)).map(w => failTxt(upGet(w.id).fail)).filter(Boolean))].join(' · ');
+      const hard = !!why && one && upGet(one.id).fail.k !== 'net';   // לא בעיית קליטה – לא מבטיחים שיישלח לבד
+      const sig = n + '|' + noSess + '|' + sending + '|' + miss + '|' + why;
       if (old && old.dataset.sig === sig && old.nextElementSibling === anchor) return;
       if (old) old.remove();
       const box = document.createElement('div'); box.id = 'unsent-box'; box.dataset.sig = sig; box.dir = 'rtl';
       const t = document.createElement('b');
       t.textContent = '⚠️ ' + (n === 1 ? tr('דיווח אחד לא נשלח לאתר') : n + ' ' + tr('דיווחים לא נשלחו לאתר'));
-      const sm = document.createElement('small'); sm.textContent = noSess ? tr('ההתחברות פגה – צריך להתחבר מחדש') : sending ? tr('ממשיך לשלוח לבד – אפשר להמשיך לעבוד') : miss ? tr('הדיווח הגיע לאתר. תמונות שעוד לא עלו:') + ' ' + miss : n === 1 ? tr('הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה') : tr('הם שמורים בטלפון בלבד');
+      const sm = document.createElement('small'); sm.textContent = noSess ? tr('ההתחברות פגה – צריך להתחבר מחדש') : sending ? tr('ממשיך לשלוח לבד – אפשר להמשיך לעבוד') : miss ? tr('הדיווח הגיע לאתר. תמונות שעוד לא עלו:') + ' ' + miss : hard ? tr('הסיבה נשלחה למנהל') : n === 1 ? tr('הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה') : tr('הם שמורים בטלפון בלבד');
       t.appendChild(sm);
+      if (why) { const w = document.createElement('small'); w.id = 'unsent-why'; w.textContent = tr('סיבה:') + ' ' + why; t.appendChild(w); }
       const b = document.createElement('button'); b.type = 'button';
       b.textContent = sending ? tr('שולח…') : noSess ? tr('התחבר מחדש') : tr('שלח עכשיו');
       b.onclick = async () => {
@@ -5919,7 +5945,7 @@ details.more-row[open]>summary{color:inherit}
         try { await sendPendingWorks(true); } catch (e) {}
         busy = false; paint();
         const left = (savedWorks || []).filter(w => w && w.sent === false && w.data && ((w.src || 'live') === src)).length;
-        if (left) toast(navigator.onLine === false ? 'אין קליטה – נסה שוב כשתהיה קליטה' : (() => { const e = (savedWorks || []).filter(w => w && w.sent === false).map(w => upGet(w.id).err).find(x => x && x !== 'net'); return e ? 'השרת לא קיבל תמונה (קוד ' + e + ') – צלם מסך ושלח למנהל' : 'הקליטה חלשה – מה שעלה נשמר, והשאר יישלח לבד'; })());
+        if (left) toast(navigator.onLine === false ? 'אין קליטה – נסה שוב כשתהיה קליטה' : (() => { const f = (savedWorks || []).filter(w => w && w.sent === false).map(w => upGet(w.id).fail).filter(Boolean); const x = f.find(q => q.k !== 'net'); return x ? failTxt(x) + ' – ' + tr('הסיבה נשלחה למנהל') : 'הקליטה חלשה – מה שעלה נשמר, והשאר יישלח לבד'; })());
       };
       box.append(t, b);
       anchor.parentNode.insertBefore(box, anchor);   // מעל הכותרת – הדבר הראשון שהטכנאי רואה
