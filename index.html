@@ -1237,7 +1237,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.24-5';
+const APP_VER = '2026.12.24-6';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -4056,6 +4056,23 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
     if (set) {
       const attempt = async a => navigator.share({ files: a, title: ttl, text: msg() });
       const rep = (e, w) => { try { window.__reportErr && window.__reportErr('PDF share ' + w + ': ' + ((e && e.name) || '') + ' ' + ((e && e.message) || e) + ' · ' + ds.length + ' קבצים · ' + Math.round(blobs.reduce((n, b) => n + b.size, 0) / 1024) + 'KB'); } catch (x) {} };
+      // 24.12: הטלפון חוסם את השיתוף גם בשם פשוט – לא משאירים את הטכנאי תקוע: מורידים את הקובץ ומצרפים אותו בוואטסאפ ידנית.
+      // הדיווח לא מסומן כ"שותף" (האתר ימשיך להראות "לא שותף") – רק ההורדה נפתחת
+      const blocked = e => new Promise(res => {
+        const ov = document.createElement('div'); ov.className = 'shr-ov'; ov.id = 'shr-blocked'; ov.dir = 'rtl';
+        const t = document.createElement('div'); t.className = 'shr-msg';
+        const l1 = document.createElement('b'), l2 = document.createElement('p'), l3 = document.createElement('small');
+        l1.textContent = 'הטלפון חסם את השיתוף'; l2.textContent = 'הורידו את הקובץ, ואז בוואטסאפ: 📎 ← מסמך ← בחרו את הקובץ';
+        l3.dir = 'ltr'; l3.textContent = ((e && (e.message || e.name)) || 'error') + ' · ' + (blobs.reduce((n, b) => n + b.size, 0) / 1048576).toFixed(1) + 'MB';
+        t.append(l1, l2, l3);
+        const go = document.createElement('button'); go.type = 'button'; go.className = 'shr-go'; go.textContent = '⬇️ הורדת הקובץ';
+        const no = document.createElement('button'); no.type = 'button'; no.className = 'shr-no'; no.textContent = 'ביטול';
+        const end = () => { ov.remove(); res(); };
+        go.onclick = async () => { go.disabled = true; for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); } unlockDl(ds, true); end(); toast('הקובץ ירד לטלפון – צרפו אותו בוואטסאפ'); };
+        no.onclick = () => { unlockDl(ds, true); end(); };
+        ov.append(t, go, no); document.body.appendChild(ov);
+      });
+      let lastErr = null;
       // 17.12: באנדרואיד, כשההכנה לוקחת כמה שניות, הטלפון "שוכח" את הלחיצה ולא פותח את חלון השיתוף.
       // במקום "לחצו שוב" (שמכין הכול מחדש ונתקע שוב) – הקובץ כבר מוכן, ונפתח כפתור גדול שהלחיצה עליו משתפת מיד.
       // 24.12: יש מכשירים שמסרבים לשתף בגלל שם הקובץ (Permission denied) גם בלחיצה ישירה – בלחיצה הבאה מנסים שם פשוט
@@ -4065,7 +4082,7 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
         const go = document.createElement('button'); go.type = 'button'; go.className = 'shr-go'; go.textContent = '📤 הקובץ מוכן – לחצו כאן לשיתוף';
         const no = document.createElement('button'); no.type = 'button'; no.className = 'shr-no'; no.textContent = 'ביטול';
         const end = r => { ov.remove(); res(r); };
-        go.onclick = () => { navigator.share({ files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { rep(e, a === plain ? 'tap-plain' : 'tap'); if (a !== plain && navigator.canShare({ files: plain })) { a = plain; go.textContent = '📤 לחצו שוב לשיתוף'; return; } toast('השיתוף נכשל: ' + ((e && e.message) || (e && e.name) || e)); } end('fail'); }); };
+        go.onclick = () => { navigator.share(a === plain && a0 !== plain ? { files: a } : { files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { lastErr = e; rep(e, a === plain ? 'tap-plain' : 'tap'); if (a !== plain && navigator.canShare({ files: plain })) { a = plain; go.textContent = '📤 לחצו שוב לשיתוף'; return; } } end('fail'); }); };
         no.onclick = () => end('cancel');
         ov.append(go, no); document.body.appendChild(ov);
       });
@@ -4080,11 +4097,11 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
           catch (e2) {
             if (e2 && e2.name === 'AbortError') return;
             if (e2 && e2.name === 'NotAllowedError') ok = (await tapToShare(plain)) === 'ok';
-            else { rep(e2, 'plain'); throw e2; }
+            else { rep(e2, 'plain'); lastErr = e2; }
           }
-        } else { rep(e, 'plain'); throw e; }
+        } else { rep(e, 'plain'); lastErr = e; }
       }
-      if (ok) unlockDl(ds);
+      if (ok) unlockDl(ds); else if (lastErr) await blocked(lastErr);
     } else { for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); } unlockDl(ds); }
   };
   // "הורדת PDF למכשיר" נפתחת רק אחרי שיתוף שהושלם (שיתוף קודם, הורדה אחר כך).
@@ -4097,8 +4114,8 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
   const docDone = d => { if (PDF_SHARED.has(docKey(d))) return true; try { return !!sessionStorage.getItem(docKey(d)); } catch (e) { return false; } };
   const dlBtns = [];
   const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } })();
-  const unlockDl = ds => {
-    try { markShared(ridFn && ridFn(), (ds || docs).map(d => d.name || 'דוח'), 'share'); } catch (e) {}
+  const unlockDl = (ds, noMark) => {
+    if (!noMark) try { markShared(ridFn && ridFn(), (ds || docs).map(d => d.name || 'דוח'), 'share'); } catch (e) {}
     (ds || docs).forEach(d => { PDF_SHARED.add(docKey(d)); try { sessionStorage.setItem(docKey(d), '1'); } catch (e) {} });
     if (!docs.every(docDone)) { if (docs.length > 1) toast('כדי להוריד – יש לשתף גם את ה-PDF השני'); return; }
     PDF_SHARED.add(shKey); try { sessionStorage.setItem(shKey, '1'); } catch (e) {} shared = true; [...dlBtns, ...[...document.querySelectorAll('button.locked')].filter(b => b.dataset.shkey === shKey)].forEach(b => { b.disabled = false; b.classList.remove('locked'); const n = b.querySelector('.lockhint'); if (n) n.remove(); }); };
@@ -5228,6 +5245,7 @@ window.HOME_ROW2 = true;
 .shr-ov{position:fixed;inset:0;z-index:100005;background:rgba(15,23,42,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px}
 .shr-go{width:min(420px,100%);min-height:72px;border:0;border-radius:18px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font:inherit;font-size:20px;font-weight:900;box-shadow:0 10px 30px rgba(22,163,74,.5);cursor:pointer;animation:shrp 1.6s ease-in-out infinite}
 @keyframes shrp{50%{transform:scale(1.03)}}
+.shr-msg{background:#fff;color:#0f172a;border-radius:18px;padding:18px 20px;max-width:340px;text-align:center}.shr-msg b{font-size:20px}.shr-msg p{margin:8px 0;font-size:17px;line-height:1.5}.shr-msg small{color:#64748b}
 .shr-no{border:0;border-radius:12px;padding:12px 26px;background:#fff;color:#334155;font:inherit;font-weight:800;font-size:16px;cursor:pointer}
 #mt-phfab{position:fixed;inset-inline-start:14px;bottom:86px;z-index:9990;border:0;border-radius:999px;padding:10px 16px;background:#ea580c;color:#fff;font:inherit;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(234,88,12,.45);cursor:pointer}
 #mt-phv{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
@@ -5829,7 +5847,7 @@ details.more-row[open]>summary{color:inherit}
    עכשיו: במסך הבית מופיעה הודעה אדומה "X דיווחים לא נשלחו", עם כפתור "התחבר מחדש" (אם ההתחברות פגה) או "שלח עכשיו". */
 (() => {
   const tr = k => (typeof I18N !== 'undefined' && I18N.isOn() && window.I18N_RU[k]) || k;
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…', 'הדיווח הגיע לאתר. תמונות שעוד לא עלו:': 'Отчёт на сайте. Осталось загрузить фото:', 'הקליטה נפלה באמצע השליחה': 'Связь пропала во время отправки', 'השרת לא קיבל תמונה': 'Сервер не принял фото', 'השרת לא קיבל את הדיווח': 'Сервер не принял отчёт', 'הדיווח כבר באתר, והשלמת התמונות נדחתה': 'Отчёт уже на сайте, но дополнить фото не удалось', 'תקלה באפליקציה': 'Ошибка приложения', 'תמונה פגומה בטלפון': 'Повреждённое фото в телефоне', 'קוד': 'код', 'סיבה:': 'Причина:', '⚠️ לא נשלח': '⚠️ Не отправлен', 'הסיבה נשלחה למנהל': 'Причина отправлена менеджеру', 'ממשיך לשלוח לבד – אפשר להמשיך לעבוד': 'Отправляется автоматически – можно работать дальше', 'הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה': 'Он сохранён в телефоне и отправится сам при хорошей связи' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…', 'הדיווח הגיע לאתר. תמונות שעוד לא עלו:': 'Отчёт на сайте. Осталось загрузить фото:', 'הקליטה נפלה באמצע השליחה': 'Связь пропала во время отправки', 'השרת לא קיבל תמונה': 'Сервер не принял фото', 'השרת לא קיבל את הדיווח': 'Сервер не принял отчёт', 'הדיווח כבר באתר, והשלמת התמונות נדחתה': 'Отчёт уже на сайте, но дополнить фото не удалось', 'תקלה באפליקציה': 'Ошибка приложения', 'תמונה פגומה בטלפון': 'Повреждённое фото в телефоне', 'קוד': 'код', 'סיבה:': 'Причина:', 'הטלפון חסם את השיתוף': 'Телефон заблокировал отправку', 'הורידו את הקובץ, ואז בוואטסאפ: 📎 ← מסמך ← בחרו את הקובץ': 'Скачайте файл, затем в WhatsApp: 📎 → Документ → выберите файл', '⬇️ הורדת הקובץ': '⬇️ Скачать файл', 'הקובץ ירד לטלפון – צרפו אותו בוואטסאפ': 'Файл скачан – прикрепите его в WhatsApp', '⚠️ לא נשלח': '⚠️ Не отправлен', 'הסיבה נשלחה למנהל': 'Причина отправлена менеджеру', 'ממשיך לשלוח לבד – אפשר להמשיך לעבוד': 'Отправляется автоматически – можно работать дальше', 'הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה': 'Он сохранён в телефоне и отправится сам при хорошей связи' }); } catch (e) {}
   let busy = false;
   function paint() {
     try {
