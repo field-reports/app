@@ -4117,12 +4117,14 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
       const rep = (e, w) => { try { window.__reportErr && window.__reportErr('PDF share ' + w + ': ' + ((e && e.name) || '') + ' ' + ((e && e.message) || e) + ' · ' + ds.length + ' קבצים · ' + Math.round(blobs.reduce((n, b) => n + b.size, 0) / 1024) + 'KB'); } catch (x) {} };
       // 17.12: באנדרואיד, כשההכנה לוקחת כמה שניות, הטלפון "שוכח" את הלחיצה ולא פותח את חלון השיתוף.
       // במקום "לחצו שוב" (שמכין הכול מחדש ונתקע שוב) – הקובץ כבר מוכן, ונפתח כפתור גדול שהלחיצה עליו משתפת מיד.
-      const tapToShare = a => new Promise(res => {
+      // 24.12: יש מכשירים שמסרבים לשתף בגלל שם הקובץ (Permission denied) גם בלחיצה ישירה – בלחיצה הבאה מנסים שם פשוט
+      const tapToShare = a0 => new Promise(res => {
+        let a = a0;
         const ov = document.createElement('div'); ov.className = 'shr-ov'; ov.dir = 'rtl';
         const go = document.createElement('button'); go.type = 'button'; go.className = 'shr-go'; go.textContent = '📤 הקובץ מוכן – לחצו כאן לשיתוף';
         const no = document.createElement('button'); no.type = 'button'; no.className = 'shr-no'; no.textContent = 'ביטול';
         const end = r => { ov.remove(); res(r); };
-        go.onclick = () => { navigator.share({ files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { rep(e, 'tap'); toast('השיתוף נכשל: ' + ((e && e.message) || (e && e.name) || e)); } end('fail'); }); };
+        go.onclick = () => { navigator.share({ files: a, title: ttl, text: msg() }).then(() => end('ok'), e => { if (!(e && e.name === 'AbortError')) { rep(e, a === plain ? 'tap-plain' : 'tap'); if (a !== plain && navigator.canShare({ files: plain })) { a = plain; go.textContent = '📤 לחצו שוב לשיתוף'; return; } toast('השיתוף נכשל: ' + ((e && e.message) || (e && e.name) || e)); } end('fail'); }); };
         no.onclick = () => end('cancel');
         ov.append(go, no); document.body.appendChild(ov);
       });
