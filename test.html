@@ -1247,7 +1247,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.24-4';
+const APP_VER = '2026.12.24-5';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -2761,7 +2761,7 @@ else if (REQUIRE_LOGIN && !getSess()) setTimeout(() => showLogin(), 0);
 else if (getSess()) setTimeout(async () => { if (idleCheck()) return; touchSeen(); if (!(await loadProfile())) showLogin(DENY_MSG); }, 0);
 
 /* ===== שמירה בשם (בחירת נתיב) – כרום / אדג׳ במחשב; בשאר המכשירים – הורדה רגילה ===== */
-const canPick = typeof window.showSaveFilePicker === 'function';
+const canPick = typeof window.showSaveFilePicker === 'function' && !/Android|Mobile/i.test(navigator.userAgent);   // 24.12: כרום באנדרואיד מציג את האפשרות אבל חוסם את הכתיבה – בטלפון משתפים או מורידים
 async function pickHandle(name, mime, ext) {
   if (!canPick) return null;
   try { return await window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext.toUpperCase(), accept: { [mime]: ['.' + ext] } }] }); }
@@ -4202,7 +4202,7 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
       if (lock) b.disabled = true;
       dlBtns.push(b); return b;
     })(),
-    ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; if (hnd) { await writeHandle(hnd, b); toast('הקובץ נשמר'); } else dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
+    ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; let ok = false; if (hnd) try { await writeHandle(hnd, b); ok = true; toast('הקובץ נשמר'); } catch (err) { console.info('שמירה בשם נחסמה:', err); } if (!ok) dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
     ...(/Android/i.test(navigator.userAgent) ? [copyBtn()] : [])
   ];
   return { docs, share, download, saveAs, btns };
