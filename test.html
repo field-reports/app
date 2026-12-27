@@ -271,13 +271,7 @@ button, input, textarea, select {
   border-radius: 99px;
   box-shadow: var(--ring), var(--shadow);
 }
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ok);
-  box-shadow: 0 0 0 3px var(--ok-soft);
-}
+
 
 .hero {
   display: flex;
@@ -287,18 +281,7 @@ button, input, textarea, select {
   padding: 20px 8px 20px;
 }
 
-.app-icon {
-  width: 86px;
-  height: 86px;
-  border-radius: 26px;
-  background: linear-gradient(150deg, #64D2FF 0%, #0A84FF 48%, #0040DD 100%);
-  box-shadow: 0 18px 38px rgba(0, 100, 255, 0.30), inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 18px;
-  color: #fff;
-}
+
 .app-icon svg {
   width: 42px;
   height: 42px;
@@ -340,9 +323,9 @@ button, input, textarea, select {
   box-shadow: var(--shadow);
   transition: transform 0.14s;
 }
-.install-banner:active { transform: scale(0.98); }
+
 .install-banner .ib-txt { min-width: 0; }
-.install-banner .ib-title { font-weight: 700; font-size: 15px; color: var(--ac); margin-bottom: 2px; }
+
 .install-banner .ib-sub { font-size: 13px; color: var(--tx2); }
 
 .step-header {
@@ -829,16 +812,7 @@ input::-webkit-date-and-time-value {
   margin-bottom: 8px;
 }
 
-.co-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--ac-soft);
-  color: var(--ac);
-}
+
 
 .wc-date {
   font-size: 13px;
@@ -847,12 +821,7 @@ input::-webkit-date-and-time-value {
   font-variant-numeric: tabular-nums;
 }
 
-.wc-title {
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0 0 4px;
-  color: var(--tx);
-}
+
 
 .wc-sub {
   font-size: 14px;
@@ -864,15 +833,7 @@ input::-webkit-date-and-time-value {
   gap: 6px;
 }
 
-.wc-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 10px;
-  border-top: 0.5px solid var(--sep);
-  font-size: 13px;
-  color: var(--tx2);
-}
+
 
 .wc-badges {
   display: flex;
@@ -880,17 +841,7 @@ input::-webkit-date-and-time-value {
   gap: 8px;
 }
 
-.mini-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--fill);
-  color: var(--tx3);
-  padding: 3px 9px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-}
+
 
 .empty-works {
   background: var(--card);
@@ -1102,13 +1053,13 @@ body {
 .nav-title { letter-spacing: -.025em; }
 #app { padding-top: 20px; padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px)); }
 .hero { padding-top: 26px; }
-.app-icon { border-radius: 25px; box-shadow: 0 14px 32px rgba(10,110,240,.24), inset 0 1px 1px rgba(255,255,255,.5); }
+
 .hero h1, .step-header h2 { letter-spacing: -.045em; }
 .hero .sub { line-height: 1.55; }
 .card, .draft, .work-card, .empty-works { border: 1px solid var(--sep); box-shadow: var(--shadow); }
 .card { border-radius: 24px; padding: 20px; }
 .work-card { border-radius: 20px; }
-.install-banner { border-radius: 18px; background: var(--card); border: 1px solid var(--sep); }
+
 .install-banner .ib-title { color: var(--ac); }
 .btn { border-radius: 15px; min-height: 52px; font-weight: 650; }
 .btn.sec { border: 1px solid var(--sep); }
@@ -1128,7 +1079,7 @@ input:focus, textarea:focus { border-color: var(--ac); }
 .rw { border: 1px solid var(--sep); }
 .tm { border-radius: 13px; }
 .tm img { border-radius: 13px; }
-.status-badge { border: 1px solid var(--sep); box-shadow: var(--shadow); }
+
 .sec-head h3 { letter-spacing: -.03em; }
 @media (max-width: 380px) {
   #app { padding-left: 13px; padding-right: 13px; }
@@ -1247,7 +1198,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.27-3';
+const APP_VER = '2026.12.28-1';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -1652,7 +1603,6 @@ const CAB_INST = () => [
   NOTES
 ];
 
-const ACT_YN = ['כולל הפעלה', 'לא כולל הפעלה'];
 // שלב תמונות לפי פעולה: תמונה מרחוק + מקרוב, ובמקרה של "כולל הפעלה" גם צב״ד ומד אור – הכל חובה
 // 9.12: בתקלות אין הפעלה (בכל החברות) – בלי שאלת "כולל / לא כולל הפעלה".
 // התמונות = מה שהיה ב"לא כולל הפעלה": מרחוק + מקרוב + צב״ד + מד אור עם דמוקס (אותם מפתחות כמו קודם)
@@ -2372,15 +2322,15 @@ async function fetchT(url, opts, ms) {
 /* 24.12 סיבת כישלון: לכל דיווח שלא נשלח נשמרת הסיבה (fa_up[id].fail), מוצגת לטכנאי בתיבה האדומה ונרשמת ב"שגיאות מהאפליקציה" עם מספר הדיווח.
    k: net = אין תשובה מהרשת · photo = השרת לא קיבל תמונה · data = השרת לא קיבל את הדיווח · part = הדיווח כבר באתר ואי אפשר להשלים אותו · app = תקלה באפליקציה · img = קובץ תמונה פגום */
 const isNetErr = e => !!e && (e.name === 'AbortError' || /Failed to fetch|Load failed|NetworkError|network|timed? ?out|offline|connection|cancell?ed|hostname/i.test(String(e.message || '')));
-const FAIL_TX = { net: 'הקליטה נפלה באמצע השליחה', photo: 'השרת לא קיבל תמונה', data: 'השרת לא קיבל את הדיווח', part: 'הדיווח כבר באתר, והשלמת התמונות נדחתה', app: 'תקלה באפליקציה', img: 'תמונה פגומה בטלפון' };
+const FAIL_TX = { net: 'הקליטה נפלה באמצע השליחה', photo: 'השרת לא קיבל תמונה', data: 'השרת לא קיבל את הדיווח', part: 'הדיווח כבר באתר, והשלמת התמונות נדחתה', app: 'תקלה באפליקציה', img: 'תמונה פגומה בטלפון', login: 'צריך להתחבר מחדש, ואז הדיווח יישלח לבד' };
 const failTr = k => (typeof I18N !== 'undefined' && I18N.isOn() && window.I18N_RU[k]) || k;   // הטקסט מורכב מחלקים, ולכן כל חלק מתורגם בנפרד
 const failTxt = f => f ? failTr(FAIL_TX[f.k] || FAIL_TX.app) + (f.s ? ' (' + failTr('קוד') + ' ' + f.s + ')' : '') : '';
 function sendFail(id, k, s, txt, auto, m) {
   try {
-    s = +s || 0; txt = String(txt || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    s = +s || 0; if (s === 401 && !getSess()) { k = 'login'; s = 0; } txt = String(txt || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     const u = upGet(id), key = k + '|' + s + '|' + new Date().toISOString().slice(0, 10);
     u.fail = { k, s };
-    const log = u.flog !== key && (k !== 'net' || (auto && navigator.onLine !== false));   // אותה סיבה – פעם ביום לדיווח; שמירה רגילה בלי קליטה אינה תקלה
+    const log = u.flog !== key && k !== 'login' && (k !== 'net' || (auto && navigator.onLine !== false));   // אותה סיבה – פעם ביום לדיווח; שמירה רגילה בלי קליטה אינה תקלה
     if (log) u.flog = key;
     upSet(id, u);
     if (log && window.__reportErr) window.__reportErr('דיווח ' + id + ' לא נשלח: ' + FAIL_TX[k] + (s ? ' (קוד ' + s + ')' : '') + (m ? ' · ' + m : '') + (txt ? ' · ' + txt : ''));
@@ -2412,12 +2362,20 @@ async function _authToken() {
   return sess.access_token;   // ללא קליטה: ננסה עם הטוקן הקיים
 }
 
-// שליחה עם הרשאת המשתמש; אם נדחתה – ניסיון נוסף כמו קודם (מפתח אנונימי), כדי שלא יאבד דיווח
+// 28.12: שולחים רק עם התחברות של הטכנאי. בלי התחברות הדיווח לא יוצא לשרת – הוא מחכה בטלפון ונשלח לבד אחרי שנכנסים.
+// אם השרת אומר שההתחברות פגה (למשל שעון לא מכוון בטלפון) – מחדשים אותה פעם אחת ושולחים שוב.
+const noLogin = () => new Response('{"message":"login required"}', { status: 401, headers: { 'Content-Type': 'application/json' } });
 async function sbFetch(url, opts) {
   const tok = await authToken();
+  if (!tok || tok === SB_KEY) return noLogin();
   const mk = t => ({ ...opts, headers: { ...(opts.headers || {}), apikey: SB_KEY, Authorization: 'Bearer ' + t } });
   let r = await fetchT(url, mk(tok), 30000);
-  if ((r.status === 401 || r.status === 403) && tok !== SB_KEY) r = await fetchT(url, mk(SB_KEY), 30000);
+  if (r.status === 401 || ((r.status === 400 || r.status === 403) && /jwt|"exp"|\\"exp\\"|invalid token/i.test(await r.clone().text().catch(() => '')))) {
+    const cur = getSess();
+    if (cur && cur.access_token === tok) setSess(Object.assign({}, cur, { expires_at: 0 }));
+    const t2 = await authToken();
+    if (t2 && t2 !== SB_KEY && t2 !== tok) r = await fetchT(url, mk(t2), 30000);
+  }
   return r;
 }
 
@@ -5590,9 +5548,9 @@ details.more-row[open]>summary{color:inherit}
 .jbc-nav{background:#e0f2fe;color:#0369a1}
 .jbc-tel{background:#dcfce7;color:#15803d}
 .jbc-ph{background:#fef3c7;color:#92400e}
-.jbc-gm{background:#ede9fe;color:#6d28d9}
+
 .jbc-tools{margin-top:8px}
-.jbc-tools a,.jbc-tools button{min-height:42px!important;font-size:14px!important}
+
 #jb-phv{position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.94);display:flex;flex-direction:column}
 #jb-phv .h{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;color:#fff;font-weight:800}
 #jb-phv .h button{margin-inline-start:auto;border:0;border-radius:12px;padding:11px 18px;background:#fff;color:#111;font:inherit;font-weight:900;font-size:16px;min-height:44px}
@@ -5944,7 +5902,7 @@ details.more-row[open]>summary{color:inherit}
    עכשיו: במסך הבית מופיעה הודעה אדומה "X דיווחים לא נשלחו", עם כפתור "התחבר מחדש" (אם ההתחברות פגה) או "שלח עכשיו". */
 (() => {
   const tr = k => (typeof I18N !== 'undefined' && I18N.isOn() && window.I18N_RU[k]) || k;
-  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…', 'הדיווח הגיע לאתר. תמונות שעוד לא עלו:': 'Отчёт на сайте. Осталось загрузить фото:', 'הקליטה נפלה באמצע השליחה': 'Связь пропала во время отправки', 'השרת לא קיבל תמונה': 'Сервер не принял фото', 'השרת לא קיבל את הדיווח': 'Сервер не принял отчёт', 'הדיווח כבר באתר, והשלמת התמונות נדחתה': 'Отчёт уже на сайте, но дополнить фото не удалось', 'תקלה באפליקציה': 'Ошибка приложения', 'תמונה פגומה בטלפון': 'Повреждённое фото в телефоне', 'קוד': 'код', 'סיבה:': 'Причина:', 'הטלפון חסם את השיתוף': 'Телефон заблокировал отправку', 'הורידו את הקובץ, ואז בוואטסאפ: 📎 ← מסמך ← בחרו את הקובץ': 'Скачайте файл, затем в WhatsApp: 📎 → Документ → выберите файл', '⬇️ הורדת הקובץ': '⬇️ Скачать файл', 'הקובץ ירד לטלפון – צרפו אותו בוואטסאפ': 'Файл скачан – прикрепите его в WhatsApp', '⚠️ לא נשלח': '⚠️ Не отправлен', 'הסיבה נשלחה למנהל': 'Причина отправлена менеджеру', 'ממשיך לשלוח לבד – אפשר להמשיך לעבוד': 'Отправляется автоматически – можно работать дальше', 'הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה': 'Он сохранён в телефоне и отправится сам при хорошей связи' }); } catch (e) {}
+  try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'דיווחים לא נשלחו לאתר': 'Отчёты не отправлены', 'דיווח אחד לא נשלח לאתר': 'Один отчёт не отправлен', 'ההתחברות פגה – צריך להתחבר מחדש': 'Сессия истекла – нужно войти снова', 'הם שמורים בטלפון בלבד': 'Они сохранены только в телефоне', 'התחבר מחדש': 'Войти снова', 'שלח עכשיו': 'Отправить сейчас', 'שולח…': 'Отправка…', 'הדיווח הגיע לאתר. תמונות שעוד לא עלו:': 'Отчёт на сайте. Осталось загрузить фото:', 'הקליטה נפלה באמצע השליחה': 'Связь пропала во время отправки', 'צריך להתחבר מחדש, ואז הדיווח יישלח לבד': 'Нужно войти снова, затем отчёт отправится сам', 'השרת לא קיבל תמונה': 'Сервер не принял фото', 'השרת לא קיבל את הדיווח': 'Сервер не принял отчёт', 'הדיווח כבר באתר, והשלמת התמונות נדחתה': 'Отчёт уже на сайте, но дополнить фото не удалось', 'תקלה באפליקציה': 'Ошибка приложения', 'תמונה פגומה בטלפון': 'Повреждённое фото в телефоне', 'קוד': 'код', 'סיבה:': 'Причина:', 'הטלפון חסם את השיתוף': 'Телефон заблокировал отправку', 'הורידו את הקובץ, ואז בוואטסאפ: 📎 ← מסמך ← בחרו את הקובץ': 'Скачайте файл, затем в WhatsApp: 📎 → Документ → выберите файл', '⬇️ הורדת הקובץ': '⬇️ Скачать файл', 'הקובץ ירד לטלפון – צרפו אותו בוואטסאפ': 'Файл скачан – прикрепите его в WhatsApp', '⚠️ לא נשלח': '⚠️ Не отправлен', 'הסיבה נשלחה למנהל': 'Причина отправлена менеджеру', 'ממשיך לשלוח לבד – אפשר להמשיך לעבוד': 'Отправляется автоматически – можно работать дальше', 'הוא שמור בטלפון, ויישלח לבד כשתהיה קליטה טובה': 'Он сохранён в телефоне и отправится сам при хорошей связи' }); } catch (e) {}
   let busy = false;
   function paint() {
     try {
