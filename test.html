@@ -1247,7 +1247,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.27-2';
+const APP_VER = '2026.12.27-3';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -1573,9 +1573,9 @@ const fibWin = () => CT_INST.includes(S.ct) && (S.win === 'חלון' || S.win ==
 const fibCabs = () => (S.cables || []).slice(0, S.nc || 0).filter(c => c && c.n);
 // חיבור אחד לאחד: רשימת [כבל, מ-, עד-, כבל, מ-, עד-], או null כשאי אפשר לדעת לבד
 // 27.12 חלון: לא תמיד מרתכים את שני הצדדים של הכבל שממשיך. צד אחד = כיוון אחד לכל הקלוז׳ר; שני הצדדים = כיוון לכל חיבור
-const WSIDE = ['רק צד אחד', 'שני הצדדים'];
+const WSIDE = ['רק צד אחד', 'שני הצדדים'], FIB_NO = 'אין חיבור בצד השני';   // FIB_NO: רושמים רק את הסיבים של הכבל, בלי סיבים בצד השני
 const fibTwo = () => fibWin() && S.fbsd === WSIDE[1] && fibCabs().length > 1;
-const fibPlan = () => { if (fibReo() || fibTwo()) return null; const c = fibCabs(), n = +S.fus; if (!n || !c.length || c.length < S.nc) return null;
+const fibPlan = () => { if (fibReo() || fibTwo() || (fibWin() && S.fbsd === WSIDE[0] && fibCabs().length === 1)) return null; const c = fibCabs(), n = +S.fus; if (!n || !c.length || c.length < S.nc) return null;
   if (c.length <= 2) return [[c[0].n, 1, n, (c[1] || c[0]).n, 1, n]];
   const all = c.reduce((s, x) => s + (+x.t || 0), 0), big = c.filter(x => +x.t === n && all - n === n); if (big.length !== 1) return null;
   let p = 1; return c.filter(x => x !== big[0]).map(x => { const q = [big[0].n, p, p + +x.t - 1, x.n, 1, +x.t]; p += +x.t; return q; }); };
@@ -1594,11 +1594,11 @@ const fibDup = j => {
       const x = Math.max(g[0], w[0]), y = Math.min(g[1], w[1]); if (x <= y && fibTwo() && String(a[k].to || '').trim() && String(me.to || '').trim() && String(a[k].to).trim() !== String(me.to).trim()) { const ob = c === 'a' ? me.b : me.a, os = fibRange(me[c === 'a' ? 'bt' : 'at']), qs = fibRange(q[d === 'a' ? 'bt' : 'at']), qb = d === 'a' ? q.b : q.a; if (ob !== qb || !os || !qs || Math.max(os[0], qs[0]) > Math.min(os[1], qs[1])) continue; }   // אותו סיב, משני צדי הכבל
       if (x <= y && --free < 1) return 'בכבל ' + me[c] + ' סיבים ' + x + '-' + y + ' כבר תפוסים בחיבור ' + (k + 1); } }
   return ''; };
-const fibRowWarn = j => { const q = (S.fbs || [])[j] || {}, A = fibRange(q.at), B = fibRange(q.bt); return fibDup(j) || (A && q.a && fibSide(q, 'a', 'at')) || (B && q.b && fibSide(q, 'b', 'bt')) || (A && B && fibLen(q.at) !== fibLen(q.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : ''); };
+const fibRowWarn = j => { const q = (S.fbs || [])[j] || {}, A = fibRange(q.at), B = q.b === FIB_NO ? null : fibRange(q.bt); return fibDup(j) || (A && q.a && fibSide(q, 'a', 'at')) || (B && q.b && fibSide(q, 'b', 'bt')) || (A && B && fibLen(q.at) !== fibLen(q.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : ''); };
 const fibSumChk = () => {
   const n = S.fbn || 0, a = (S.fbs || []).slice(0, n); if (!a.length) return '';
   for (let j = 1; j < n; j++) { const m = fibDup(j); if (m) return 'חיבור ' + (j + 1) + ': ' + m; }
-  if (a.some(r => !fibRange(r.at) || !fibRange(r.bt))) return '';
+  if (a.some(r => !fibRange(r.at) || (r.b !== FIB_NO && !fibRange(r.bt)))) return '';
   const sum = fibDone(); return sum !== +S.fus ? 'בשורות רשומים ' + sum + ' סיבים, אבל רשמת ' + S.fus + ' היתוכים' : '';
 };
 const fibDone = () => (S.fbs || []).slice(0, S.fbn || 0).reduce((n, r) => n + fibLen(r.at), 0);
@@ -1606,8 +1606,8 @@ const FIB = () => {
   if (fibRows() && !S.fbn) S.fbn = 1;   // נפתחת שורה אחת; עוד שורות בכפתור "עוד חיבור" – בלי לספור מראש
   const nums = [...new Set(fibCabs().map(c => c.n))], one = nums.length < 2;
   // "מכבל" – כבל אחד; "לכבל" – רק הכבלים האחרים (נבחר לבד כשיש רק אחד)
-  const side = (k, l) => nums.length ? f(k, 'choice', l, { o: nums, sel: 1, ...(k === 'b' ? { show: q => !q || !!q.a, of: q => one ? nums : nums.filter(n => n !== q.a) } : {}), chk: (v, q) => !nums.includes(v) ? 'בחר כבל מהרשימה' : k === 'b' && !one && v === q.a ? 'בחר כבל אחר מ"מכבל"' : '' }) : f(k, 'num', l, { alpha: true, ph: 'מספר כבל' });
-  const rng = (k, c) => f(k, 'num', q => 'סיבים' + (q && q[c] && nums.length ? ' בכבל ' + q[c] : ''), { show: q => !q || !nums.length || !!q[c], dash: true, rng: 1, chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
+  const side = (k, l) => nums.length ? f(k, 'choice', l, { o: nums, sel: 1, ...(k === 'b' ? { show: q => !q || !!q.a, of: q => { if (q.b === FIB_NO) delete q.bt; const no = fibWin() ? [FIB_NO] : []; return one ? (no.length && S.fbsd === WSIDE[0] ? no : nums) : [...nums.filter(n => n !== q.a), ...no]; } } : {}), chk: (v, q) => k === 'b' && v === FIB_NO && fibWin() ? '' : !nums.includes(v) ? 'בחר כבל מהרשימה' : k === 'b' && !one && v === q.a ? 'בחר כבל אחר מ"מכבל"' : '' }) : f(k, 'num', l, { alpha: true, ph: 'מספר כבל' });
+  const rng = (k, c) => f(k, 'num', q => 'סיבים' + (q && q[c] && nums.length ? ' בכבל ' + q[c] : ''), { show: q => !q || !nums.length || (!!q[c] && q[c] !== FIB_NO), dash: true, rng: 1, chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
   if (fibReo()) {
     const ex = (k, l) => f(k, 'num', l, { dash: true, ph: 'מספר כבל', chk: (v, q) => k === 'b' && nums.includes(v) ? 'זה הכבל החדש. רשום את הכבל הקיים שאליו חיברת' : k === 'b' && v === q.a ? 'רשום שני כבלים שונים' : '' });
     const rg = (k, c, t) => f(k, 'num', q => q && q[c] ? 'סיבים בכבל ' + q[c] : t, { dash: true, rng: 1, chk: (v, o) => fibSide(o, c, k) || (k === 'bt' && fibRange(o.at) && fibLen(o.at) !== fibLen(o.bt) ? 'מספר הסיבים לא זהה בשני הצדדים' : '') });
@@ -1615,7 +1615,7 @@ const FIB = () => {
       cols: [nums.length ? f('a', 'choice', 'כבל חדש', { o: nums, of: () => nums, sel: 1, chk: v => !nums.includes(v) ? 'בחר כבל מהרשימה' : '' }) : ex('a', 'מכבל קיים'), rg('at', 'a', nums.length ? 'סיבים בכבל החדש' : 'סיבים'), ex('b', nums.length ? 'לאיזה כבל קיים חיברת?' : 'לכבל קיים'), rg('bt', 'b', 'סיבים בכבל הקיים'), f('to', 'text', 'לאיזה כיוון של הכבל הקיים? (רק אם הוא ממשיך דרך הגוב)', { opt: 1, ph: 'מספר גוב, או כיוון במילים' })] })];
   }
   return [
-    f('fbsd', 'choice', 'איזה צד של הכבל ריתכת בחלון?', { o: WSIDE, show: () => fibOn() && fibWin(), chk: v => v === WSIDE[0] && nums.length === 1 && +S.nc === 1 ? 'ריתכת צד אחד, אז חסר הכבל שאליו חיברת. חזור לשלב הקודם ורשום 2 כבלים: הכבל שממשיך והכבל שאליו חיברת' : '' }),
+    f('fbsd', 'choice', 'איזה צד של הכבל ריתכת בחלון?', { o: WSIDE, show: () => fibOn() && fibWin() }),
     f('fbq', 'choice', () => 'איך חוברו הכבלים?' + (S.fbq === FIB_ALL && fibTxt() ? ' (' + fibTxt() + ')' : ''), { o: [FIB_ALL, FIB_PART], show: () => fibOn() && !!fibPlan(), chk: fibAllChk }),
     f('fbs', 'rows', 'חיבור', { n: 'fbn', show: fibRows, chk: fibSumChk, warn: fibRowWarn, more: 'עוד חיבור', sum: () => 'נרשמו ' + fibDone() + ' מתוך ' + S.fus + ' היתוכים' + (fibDone() > +S.fus ? ', יותר מדי' : ''), cols: [side('a', 'מכבל'), rng('at', 'a'), side('b', 'לכבל'), rng('bt', 'b'), f('to', 'text', 'לאיזה כיוון של הכבל שממשיך?', { ph: 'מספר גוב, או כיוון במילים', show: () => fibTwo() })] }),
     f('fbto', 'text', 'לאיזה כיוון ריתכת בחלון?', { ph: 'מספר גוב, או כיוון במילים', show: () => fibOn() && fibWin() && S.fbsd === WSIDE[0] })
