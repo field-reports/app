@@ -1198,7 +1198,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.28-3';
+const APP_VER = '2026.12.28-4';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -2379,6 +2379,57 @@ async function sbFetch(url, opts) {
   return r;
 }
 
+/* 28.12 מספר דיווח תפוס: המספר מוגרל בטלפון, ולכן שני טכנאים יכולים לקבל אותו מספר. עד היום הדיווח השני נתקע ("הדיווח כבר באתר").
+   עכשיו: כשהמספר שייך לעבודה אחרת – הדיווח מקבל מספר חדש ונשלח שוב עם כל התמונות. הדיווח שכבר באתר לא משתנה.
+   wid = מזהה פנימי קבוע לכל עבודה, כדי להבדיל בין "אותה עבודה נשלחה שוב" לבין "עבודה אחרת עם אותו מספר".
+   TAKEN (460) = בוודאות עבודה אחרת. ridHidden = המספר תפוס, אבל השרת לא מראה לנו את הדיווח; מוחלט רק אחרי שגם העדכון שלו נדחה. */
+const TAKEN = 460, ridHidden = new Set(), widOf = {};
+const newWid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+const jobj = v => { if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } } return v && typeof v === 'object' ? v : {}; };
+async function ridOwner(b) {   // 'mine' / 'other' / 'hidden' / 'unknown' (לא ידוע – ממשיכים כמו קודם)
+  try {
+    const sess = getSess() || {}, tok = await authToken();
+    const q = await fetchT(SB_URL + '/rest/v1/reports?select=report_id,user_id,contractor_name,details&limit=1&report_id=eq.' + encodeURIComponent(b.report_id), { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok } }, 20000);
+    if (!q.ok) return 'unknown';
+    const rows = await q.json(); if (!Array.isArray(rows)) return 'unknown';
+    const norm = v => String(v || '').trim(), sameName = norm(b.contractor_name) === norm(sess.contractor);
+    if (!rows.length) return sess.contractor && sameName ? 'hidden' : 'unknown';   // עבודה של משתמש אחר באותו טלפון – לא נוגעים
+    const x = rows[0], w1 = jobj(x.details).wid, w2 = jobj(b.details).wid;
+    if (w1 && w2) return w1 === w2 ? 'mine' : 'other';
+    let sub = ''; try { sub = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) {}
+    return sub && x.user_id && x.user_id !== sub && sess.contractor && sameName && norm(x.contractor_name) !== norm(sess.contractor) ? 'other' : 'mine';
+  } catch (e) { return 'unknown'; }
+}
+{
+  const inner = sbFetch;
+  sbFetch = async function (url, opts) {
+    const post = opts && String(opts.method).toUpperCase() === 'POST' && /\/rest\/v1\/reports(\?|$)/.test(url) && opts.body;
+    if (post && window.dupTest) opts = window.dupTest(opts);
+    const r = await inner(url, opts);
+    if (!post || r.status !== 409) return r;
+    let b; try { b = JSON.parse(opts.body); } catch (e) { return r; }
+    ridHidden.delete(b.report_id);
+    const o = await ridOwner(b);
+    if (o === 'hidden') ridHidden.add(b.report_id);
+    return o === 'other' ? new Response('{"message":"report id taken"}', { status: TAKEN }) : r;
+  };
+}
+// מעביר לעבודה את כל הסימונים המקומיים מהמספר הישן לחדש. התמונות עולות מחדש לתיקייה של המספר החדש (הישנה שייכת לדיווח השני)
+function moveReportId(a, b) {
+  upSet(a, null); ridHidden.delete(a);
+  if (widOf[a]) { widOf[b] = widOf[a]; delete widOf[a]; }
+  try { if (apprMap[a]) { delete apprMap[a]; jset(APPR_MAP, apprMap); } } catch (e) {}
+  try { const q = jget(SHQ, []); q.forEach(x => { if (x.report_id === a) x.report_id = b; }); jset(SHQ, q); } catch (e) {}
+  if (editingId === a) editingId = b;
+  if (saved && saved.id === a) saved = Object.assign({}, saved, { id: b });
+  try { pcache.clear(); } catch (e) {}   // ה-PDF ייבנה מחדש עם המספר החדש
+}
+function renumDone(a, b) {
+  const t = failTr('המספר היה תפוס. הדיווח נשלח עם מספר חדש:') + ' ' + b;
+  setTimeout(() => { try { toast(t); } catch (e) {} }, 600);
+  try { window.__reportErr && window.__reportErr('דיווח ' + a + ' נשלח עם מספר חדש ' + b + ' (המספר הקודם היה תפוס בעבודה אחרת). אין צורך לעשות כלום'); } catch (e) {}
+}
+
 function showLogin(msg) {
   if (document.getElementById('fa-login')) return;
   if (!document.getElementById('fa-login-css')) {
@@ -2974,6 +3025,7 @@ async function _saveWorkRecord(out, ph) {
 
   const sig = strHash(JSON.stringify(S));
   const prev = existingIdx >= 0 ? savedWorks[existingIdx] : null;
+  const wid = prev ? prev.wid : (widOf[id] || (widOf[id] = newWid()));   // 28.12 מזהה פנימי קבוע לעבודה
   const unchanged = !!(prev && prev.sig === sig && prev.sent);   // כבר נשלח ולא השתנה – לא שולחים שוב
   let sent = unchanged;
   const pchk = photoCheck(ph), dupk = dupKeys();
@@ -2987,7 +3039,7 @@ async function _saveWorkRecord(out, ph) {
     const SUPABASE_URL = `${SUPABASE_BASE_URL}/rest/v1/reports`;
     const SUPABASE_ANON_KEY = 'sb_publishable_8F8GsbT_3oCguIchXRwe0A_zATL1KWA';
 
-    const uploadedPhotos = await uploadReportPhotos(id, ph, SUPABASE_BASE_URL, SUPABASE_ANON_KEY);
+    let uploadedPhotos = await uploadReportPhotos(id, ph, SUPABASE_BASE_URL, SUPABASE_ANON_KEY);
 
     const dynamicDetails = {};
     Object.keys(S).forEach(k => {
@@ -3012,44 +3064,57 @@ async function _saveWorkRecord(out, ph) {
       body: JSON.stringify(body)
     });
 
-    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
+    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(wid ? { wid } : {}), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
 
-    let supResponse = await postReport(detailsPayload), incomplete = false, already = false;
-    if (supResponse.status === 409) {
-      already = true;
-      /* 21.12 תיקון: הדיווח כבר בשרת (שליחה קודמת עברה אבל לא כל התמונות עלו, או שהתשובה לא הגיעה).
-         במקום לשלוח שוב ולקבל "המספר כבר קיים" בלי סוף – משלימים את הדיווח הקיים (תמונות ופרטים), כמו בשליחה האוטומטית. */
-      let done = 0;
-      try {
-        const q = await sbFetch(`${SUPABASE_BASE_URL}/rest/v1/rpc/contractor_complete_report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_report_id: id, p_photos: extraPayload.photos, p_details: JSON.stringify(detailsPayload.details) }) });
-        if (q.ok) done = +(await q.json()) || 0;
-      } catch (e) {}
-      if (!done) {
+    let supResponse, incomplete = false, already = false, oldId = null;
+    for (let k = 0; ; k++) {
+      supResponse = await postReport(detailsPayload); incomplete = false; already = false;
+      if (supResponse.status === 409) {
+        already = true;
+        /* 21.12 תיקון: הדיווח כבר בשרת (שליחה קודמת עברה אבל לא כל התמונות עלו, או שהתשובה לא הגיעה).
+           במקום לשלוח שוב ולקבל "המספר כבר קיים" בלי סוף – משלימים את הדיווח הקיים (תמונות ופרטים), כמו בשליחה האוטומטית. */
+        let done = 0;
         try {
-          const q = await sbFetch(SUPABASE_URL + '?report_id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify({ photos: extraPayload.photos, details: detailsPayload.details }) });
-          if (q.ok) { const rows = await q.json().catch(() => []); done = Array.isArray(rows) ? rows.length : 0; }
+          const q = await sbFetch(`${SUPABASE_BASE_URL}/rest/v1/rpc/contractor_complete_report`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_report_id: id, p_photos: extraPayload.photos, p_details: JSON.stringify(detailsPayload.details) }) });
+          if (q.ok) done = +(await q.json()) || 0;
         } catch (e) {}
+        if (!done) {
+          try {
+            const q = await sbFetch(SUPABASE_URL + '?report_id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify({ photos: extraPayload.photos, details: detailsPayload.details }) });
+            if (q.ok) { const rows = await q.json().catch(() => []); done = Array.isArray(rows) ? rows.length : 0; }
+          } catch (e) {}
+        }
+        if (!done && ridHidden.has(id)) supResponse = { ok: false, status: TAKEN, text: async () => '' };   // דיווח של מישהו אחר
+        else {
+        // גם אם ההשלמה לא עברה – הדיווח עצמו כבר בשרת, ולא שולחים אותו שוב כחדש
+        supResponse = { ok: true, status: 200, text: async () => '' };
+        if (!done) { incomplete = true; console.info('הדיווח כבר בשרת; השלמת תמונות/פרטים לא עברה'); }
+        }
       }
-      // גם אם ההשלמה לא עברה – הדיווח עצמו כבר בשרת, ולא שולחים אותו שוב כחדש
-      supResponse = { ok: true, status: 200, text: async () => '' };
-      if (!done) { incomplete = true; console.info('הדיווח כבר בשרת; השלמת תמונות/פרטים לא עברה'); }
+      if (supResponse.status !== TAKEN || k >= 3) break;
+      const nid = await freeReportId();   // 28.12 המספר תפוס בעבודה אחרת – מספר חדש ושליחה חוזרת
+      moveReportId(id, nid); oldId = oldId || id; id = nid; editingId = id;
+      uploadedPhotos = await uploadReportPhotos(id, ph, SUPABASE_BASE_URL, SUPABASE_ANON_KEY);
+      [reportPayload, extraPayload, detailsPayload].forEach(x => { x.report_id = id; });
+      [extraPayload, detailsPayload].forEach(x => { x.photos = JSON.stringify(uploadedPhotos); });
     }
-    if (!supResponse.ok) {
+    if (!supResponse.ok && supResponse.status !== TAKEN) {
       console.warn('שליחה מלאה נכשלה, מנסה בלי פרטי העבודה:', await supResponse.text());
       supResponse = await postReport(extraPayload);
     }
-    if (!supResponse.ok) {
+    if (!supResponse.ok && supResponse.status !== TAKEN) {
       console.warn('שליחה מורחבת נכשלה, שולח את השדות הבסיסיים:', await supResponse.text());
       supResponse = await postReport(reportPayload);
     }
 
     if (supResponse.ok) {
+      if (oldId) renumDone(oldId, id);
       sent = uploadedPhotos.length >= photoCount && !incomplete;
       if (sent) upSet(id, null); else { const u = upGet(id); u.posted = uploadedPhotos.length; upSet(id, u); if (incomplete) sendFail(id, 'part', 0, '', false); else failPhotos(id, uploadedPhotos.length, photoCount, false); }
       console.log('דיווח ותמונות נשלחו בהצלחה ל-Supabase!');
       if (!(prev && prev.sent) && !already) notifyAdmins('new_report');
     } else {
-      sendFail(id, 'data', supResponse.status, await supResponse.text().catch(() => ''), false);
+      sendFail(id, supResponse.status === TAKEN ? 'part' : 'data', supResponse.status === TAKEN ? 0 : supResponse.status, await supResponse.text().catch(() => ''), false);
     }
   } catch (apiError) {
     console.info('השליחה לא הושלמה:', apiError); sendFail(id, isNetErr(apiError) ? 'net' : 'app', 0, isNetErr(apiError) ? '' : apiError && apiError.message, false);
@@ -3057,7 +3122,7 @@ async function _saveWorkRecord(out, ph) {
 
   const record = {
     id, createdAt, updatedAt: nowStr, ts: Date.now(),
-    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent, src: WK_SRC,
+    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent, src: WK_SRC, ...(wid ? { wid } : {}),
     meta: {
       contractor: S.contractor || '', date: S.date || '',
       project: S.project || 'עבודה ללא שם', city: S.city || '',
@@ -3109,7 +3174,7 @@ async function sendPendingWorks(manual) {
   const pend = savedWorks.filter(w => w && w.sent === false && w.data && ((w.src || 'live') === WK_SRC));
   if (!pend.length) return;
   autoSendBusy = true;
-  let okCount = 0;
+  let okCount = 0; const renum = new Map();   // עבודה ← המספר הקודם שלה
   try {
     const BASE = 'https://oisozmbfaebtqicleufm.supabase.co';
     for (const w of pend) {
@@ -3122,7 +3187,7 @@ async function sendPendingWorks(manual) {
         const d = w.data;
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
-        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d), ...(d.dept ? { dept: d.dept } : {}) } });
+        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d), ...(w.wid ? { wid: w.wid } : {}), ...(d.dept ? { dept: d.dept } : {}) } });
         const post = body => sbFetch(BASE + '/rest/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) });
         let r = await post(full);
         if (r.status === 409) {   // כבר קיימת שורה (שליחה חלקית קודמת) – מעדכנים אותה
@@ -3139,11 +3204,24 @@ async function sendPendingWorks(manual) {
               if (q.ok) { const rows = await q.json().catch(() => []); done = Array.isArray(rows) ? rows.length : 0; }
             } catch (e) {}
           }
-          r = { ok: done > 0, status: done > 0 ? 200 : 403, part: !done };
-        } else if (!r.ok) {
+          r = { ok: done > 0, status: done > 0 ? 200 : ridHidden.has(w.id) ? TAKEN : 403, part: !done };
+        } else if (!r.ok && r.status !== TAKEN) {
           r = await post(extra);
           if (!r.ok) r = await post(base);
         }
+        if (r.status === TAKEN) {   // 28.12 המספר תפוס בעבודה אחרת – מספר חדש, נשמר בטלפון, ונשלח שוב מיד
+          const c = renum.get(w) || { a: w.id, n: 0 };
+          if (c.n++ < 3) {
+            const a = w.id, nid = await freeReportId();
+            w.id = nid;
+            try { await idb('put', 'saved_works', savedWorks); } catch (e) { w.id = a; throw e; }
+            moveReportId(a, nid); renum.set(w, c); pend.push(w);
+            try { localStorage.setItem('reports_lite', JSON.stringify(savedWorks.map(({ id, createdAt, updatedAt, ts, lines, photoCount, meta }) => ({ id, createdAt, updatedAt, ts, lines, photoCount, meta })))); } catch (e) {}
+            continue;
+          }
+          r = { ok: false, status: 403, part: true };
+        }
+        if (r.ok && renum.has(w)) { renumDone(renum.get(w).a, w.id); renum.delete(w); }
         if (!r.ok) sendFail(w.id, r.part ? 'part' : 'data', r.part ? 0 : r.status, r.part ? '' : await r.text().catch(() => ''), true);
         if (r.ok && up.length < photoCount) { const u = upGet(w.id); u.posted = up.length; upSet(w.id, u); failPhotos(w.id, up.length, photoCount, true); }
         if (r.ok && up.length >= photoCount) {
@@ -4099,6 +4177,7 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
   base = waName(out, base);
   const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title, { phm: phm || {}, gps: gpsFn, rid: () => (ridFn && ridFn()) || pendRidP }) }));
   docs.forEach(d => d.p.catch(() => {}));
+  const fresh = () => docs.forEach(d => { d.p = getPdf(d.out, d.ph, d.title, { phm: phm || {}, gps: gpsFn, rid: () => (ridFn && ridFn()) || pendRidP }); });   // אחרי שמירה: אם המספר הוחלף – ה-PDF נבנה עם המספר החדש
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // וואטסאפ באנדרואיד לפעמים מתעלם מהטקסט כשמשתפים קבצים – לכן ההודעה גם מועתקת ללוח
   const msg = () => waSummary(out, gpsFn && gpsFn());
@@ -4189,15 +4268,15 @@ function pdfSet(out, ph, base, gpsFn, phm, ridFn) {
   };
   const many = docs.length > 1;
   const btns = (okFirst, beforeSave) => [
-    ...(many ? docs.map((d, k) => h('button', { cls: 'btn' + (okFirst && k === 0 ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה – ' + d.name, [k]); }) }, svgIcon(ICONS.share, 19), 'שיתוף ' + d.label)) :
-      [h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), docs[0].label ? 'שיתוף ' + docs[0].label : 'שיתוף PDF (עם תמונות)')]),
+    ...(many ? docs.map((d, k) => h('button', { cls: 'btn' + (okFirst && k === 0 ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) { await beforeSave(); fresh(); } await share('דוח ביצוע עבודה – ' + d.name, [k]); }) }, svgIcon(ICONS.share, 19), 'שיתוף ' + d.label)) :
+      [h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) { await beforeSave(); fresh(); } await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), docs[0].label ? 'שיתוף ' + docs[0].label : 'שיתוף PDF (עם תמונות)')]),
     (() => {
       const lock = canShareFiles && !shared;
-      const b = h('button', { cls: 'btn' + (okFirst ? '' : ' sec') + (lock ? ' locked' : ''), 'data-shkey': shKey, onclick: e => { if (b.disabled) return; return busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }); } }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר', lock ? h('small', { cls: 'lockhint' }, many ? ' (זמין אחרי שיתוף של שני הקבצים)' : ' (זמין אחרי שיתוף)') : null);
+      const b = h('button', { cls: 'btn' + (okFirst ? '' : ' sec') + (lock ? ' locked' : ''), 'data-shkey': shKey, onclick: e => { if (b.disabled) return; return busy(e, async () => { if (beforeSave) { await beforeSave(); fresh(); } await download(); }); } }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר', lock ? h('small', { cls: 'lockhint' }, many ? ' (זמין אחרי שיתוף של שני הקבצים)' : ' (זמין אחרי שיתוף)') : null);
       if (lock) b.disabled = true;
       dlBtns.push(b); return b;
     })(),
-    ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; let ok = false; if (hnd) try { await writeHandle(hnd, b); ok = true; toast('הקובץ נשמר'); } catch (err) { console.info('שמירה בשם נחסמה:', err); } if (!ok) dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
+    ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) { await beforeSave(); fresh(); } const b = await d.p; let ok = false; if (hnd) try { await writeHandle(hnd, b); ok = true; toast('הקובץ נשמר'); } catch (err) { console.info('שמירה בשם נחסמה:', err); } if (!ok) dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
     ...(/Android/i.test(navigator.userAgent) ? [copyBtn()] : [])
   ];
   return { docs, share, download, saveAs, btns };
@@ -5951,6 +6030,36 @@ details.more-row[open]>summary{color:inherit}
   const st = () => { const app = document.getElementById('app'); if (!app) return setTimeout(st, 500); new MutationObserver(() => paint()).observe(app, { childList: true, subtree: true }); paint(); };
   st(); setInterval(paint, 2000);
 })();
+</script>
+<script>
+/* 28.12 בדיקת "מספר תפוס" – רק בגרסת הניסיון: test.html?dup
+   הדיווח הבא שנשמר נשלח בכוונה עם מספר של דיווח בדיקה שכבר באתר. עובד פעם אחת, ורק מול דיווח שמסומן "בדיקה". */
+if (IS_TEST && /[?&]dup\b/.test(location.search)) (() => {
+  let num = null, wait = false;
+  const bar = document.createElement('div'); bar.id = 'dup-bar'; bar.dir = 'rtl';
+  bar.style.cssText = 'position:relative;z-index:50;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:#6d28d9;color:#fff;font-weight:700;font-size:15px;text-align:center';
+  const say = t => { bar.textContent = '🧪 ' + t; };
+  document.body.prepend(bar); say('בדיקת מספר תפוס: מחפש דיווח בדיקה…');
+  const find = async () => {
+    if (num || wait || !getSess()) { if (!num && !getSess()) say('בדיקת מספר תפוס: צריך להתחבר קודם'); return; }
+    wait = true;
+    try {
+      const r = await sbFetch(SB_URL + '/rest/v1/reports?select=report_id,details&order=id.desc&limit=60', { method: 'GET' });
+      const x = r.ok ? (await r.json()).find(q => { const d = jobj(q.details); return d.test === true && d.wid; }) : null;
+      if (x) { num = x.report_id; say('הדיווח הבא שתשמור יישלח בכוונה עם מספר תפוס: \u200E' + num + '\u200E'); }
+      else say('קודם שולחים דיווח בדיקה אחד מהגרסה הזאת, ואז פותחים שוב את הקישור');
+    } catch (e) { say('אין קשר לאתר – בודק שוב עוד רגע'); } finally { wait = false; }
+  };
+  find(); const t = setInterval(() => num ? clearInterval(t) : find(), 5000);
+  window.dupTest = opts => {
+    if (!num) return opts;
+    const b = JSON.parse(opts.body); if (!b.details) return opts;
+    b.report_id = num; window.dupTest = null;
+    say('המספר התפוס נשלח. עכשיו האפליקציה צריכה להחליף אותו לבד');
+    return Object.assign({}, opts, { body: JSON.stringify(b) });
+  };
+})();
+try { Object.assign(window.I18N_RU || (window.I18N_RU = {}), { 'המספר היה תפוס. הדיווח נשלח עם מספר חדש:': 'Номер был занят. Отчёт отправлен с новым номером:' }); } catch (e) {}
 </script>
 </body>
 </html>
