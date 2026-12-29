@@ -98,6 +98,10 @@ const SB_URL='https://oisozmbfaebtqicleufm.supabase.co',SB_KEY='sb_publishable_8
 const sess=v=>{if(v===undefined){try{return JSON.parse(ls('villa_auth')||'null')}catch(e){return null}}ls('villa_auth',v?JSON.stringify(v):null)};
 const user=()=>DEMO?'הדגמה':LIVE?(sess()||{}).contractor||'':ls('villa_user')||'';
 const uid=()=>DEMO?'demo':LIVE?(sess()||{}).uid||'':'';
+/* ברכה לפי שעון ישראל – אותן שעות כמו באופטיקה */
+const greet=()=>{const h=+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',hour:'2-digit',hour12:false}).format(new Date())%24,n=DEMO?'':LIVE&&(sess()||{}).full||user();return(h>=5&&h<12?'בוקר טוב':h>=12&&h<17?'צהריים טובים':h>=17&&h<21?'ערב טוב':'לילה טוב')+(n?' '+n:'')};
+const clock=()=>{const o={timeZone:'Asia/Jerusalem'},d=new Date();return new Intl.DateTimeFormat('he-IL',{...o,weekday:'long'}).format(d)+' · '+lrm(new Intl.DateTimeFormat('en-GB',{...o,day:'2-digit',month:'2-digit',year:'numeric'}).format(d)+' '+new Intl.DateTimeFormat('en-GB',{...o,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d))};
+setInterval(()=>{const a=$('#gr'),b=$('#gd');if(a)a.textContent=greet();if(b)b.textContent=clock()},2e4);
 const seen=()=>{if(LIVE&&sess())ls('villa_seen',String(Date.now()))};
 async function login(email,pw){
   const H={apikey:SB_KEY,'Content-Type':'application/json'};let r,j;
@@ -106,7 +110,7 @@ async function login(email,pw){
   let p;try{const q=await fetch(SB_URL+'/rest/v1/profiles?select=contractor_name,role,full_name&id=eq.'+encodeURIComponent(j.user.id),{headers:{apikey:SB_KEY,Authorization:'Bearer '+j.access_token}});if(!q.ok)throw 0;p=(await q.json())[0]}catch(e){return'לא הצלחתי לקרוא את פרטי המשתמש. נסה שוב'}
   if(!p||!['admin','manager','villa'].includes(p.role))return'לחשבון הזה אין הרשאה לדיווחי וילות. פנה למנהל';
   const name=(p.contractor_name||p.full_name||'').trim();if(!name)return'למשתמש הזה לא הוגדר שם קבלן. פנה למנהל';
-  sess({uid:j.user.id,email,contractor:name,role:p.role});ls('villa_email',email);seen();return''}
+  sess({uid:j.user.id,email,contractor:name,full:(p.full_name||'').trim(),role:p.role});ls('villa_email',email);seen();return''}
 const today=()=>new Date().toLocaleDateString('sv-SE');
 const lrm=t=>'\u2066'+t+'\u2069';
 const dd=s=>s?s.split('-').reverse().join('/'):'';
@@ -159,6 +163,30 @@ async function suggest(el){
   el.parentNode.append(b)}
 const closeSug=()=>document.querySelectorAll('.sug').forEach(e=>e.remove());
 
+/* ===== מיקום בסגירת עבודה: נלקח לבד, לא עוצר את הטכנאי, ורק מסמן כשהסגירה רחוקה מכתובת ההתקנה ===== */
+const FAR=300,FAR_STREET=1500;   // מטרים: כשהמפה מכירה את מספר הבית / כשהיא מכירה רק את הרחוב
+const limit=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+const getPos=()=>new Promise(r=>{if(!LIVE||!navigator.geolocation)return r({err:'no'});navigator.geolocation.getCurrentPosition(p=>r({lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy||0),at:Date.now()}),e=>r({err:e.code===1?'denied':'no',at:Date.now()}),{enableHighAccuracy:true,timeout:9000,maximumAge:60000})});
+const osm=(p,q)=>fetch('https://nominatim.openstreetmap.org/'+p+'?format=jsonv2&addressdetails=1&accept-language=he&'+new URLSearchParams(q)).then(x=>{if(!x.ok)throw 0;return x.json()});
+const PRE=/^(רח|רחוב|דרך|דר|שד|שדרות|סמטת|סמ|כיכר|ככר)$/;
+const tok=t=>nm(t).split(' ').filter(x=>x&&!PRE.test(x)),roadOf=a=>(a&&(a.road||a.pedestrian||a.footway||a.residential||a.path))||'';
+const sameRoad=(a,b)=>{const x=tok(a),y=tok(b);return x.length>0&&y.length>0&&(x.every(t=>y.includes(t))||y.every(t=>x.includes(t)))};
+const dist=(a,b,c,d)=>{const R=Math.PI/180,h=Math.sin((c-a)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((d-b)*R/2)**2;return 12742e3*Math.asin(Math.sqrt(h))};
+async function compare(w){   // משווה לכתובת. ברחובות מהרשימה שם המשפחה בא קודם ("דיין משה"), ולכן מנסים גם בסדר הפוך
+  const L=w.loc;if(!L||L.lat==null)return;const key=full(w)+'|'+w.city.trim();if(L.key===key)return;
+  try{
+    const back=L.near===undefined?osm('reverse',{lat:L.lat,lon:L.lon,zoom:18}).catch(()=>null):null;
+    const t=tok(w.addr),no=(w.hn.match(/\d+/)||[''])[0],tries=[...new Set([t.join(' '),[...t.slice(1),t[0]].join(' ')])];let hit=null;
+    for(const n of tries){const l=await osm('search',{street:no+' '+n,city:w.city.trim(),countrycodes:'il',limit:5});const ok=l.filter(x=>sameRoad(roadOf(x.address),w.addr));hit=ok.find(x=>x.address.house_number&&String(x.address.house_number).match(/\d+/)?.[0]===no)||hit||ok[0]||null;if(hit&&hit.address.house_number)break}
+    if(back){const b=await back;if(b){const a=b.address||{};L.near=[[roadOf(a),a.house_number].filter(Boolean).join(' '),a.city||a.town||a.village||''].filter(Boolean).join(', ')}}
+    if(hit){const exact=String(hit.address.house_number||'').match(/\d+/)?.[0]===no;L.m=Math.round(dist(L.lat,L.lon,+hit.lat,+hit.lon));L.far=L.m-Math.min(L.acc,1000)>(exact?FAR:FAR_STREET);L.exact=exact}else{L.m=null;L.far=false}
+    L.key=key}catch(e){}}
+const km=m=>m<1000?Math.max(10,Math.round(m/10)*10)+' מטר':(m/1000).toFixed(1)+' ק״מ';
+const locTxt=w=>{const L=w.loc;if(!L)return'';if(L.lat==null)return L.err==='denied'?'לא התקבל – הטכנאי לא אישר מיקום':'לא התקבל – הטלפון לא קלט מיקום';
+  const at=L.near?' ('+L.near+')':'';if(L.m==null)return'נשמר'+at+(L.key?' – הכתובת לא נמצאה במפה, לא ניתן להשוות':' – ההשוואה לכתובת תושלם כשתהיה קליטה');
+  return L.far?'רחוק מהכתובת: כ־'+km(L.m)+at:L.acc>FAR&&L.m>FAR?'קליטת המיקום לא מדויקת, לא ניתן לקבוע'+at:L.exact?'ליד כתובת ההתקנה':'באזור רחוב ההתקנה'};
+const locBad=w=>!!w.loc&&(w.loc.lat==null||!!w.loc.far);
+
 /* ===== מסכים ===== */
 function prog(){
   let p=0;if(scr==='done')p=100;else if(W&&scr==='form'){const t=REQ.length+3;p=Math.round((t-missing(W).length)/t*92)}
@@ -171,31 +199,31 @@ const V={
  name:()=>`<h2>מי הקבלן המבצע?</h2><div class="f"><label for="uname">שם הקבלן</label><input id="uname" value="${esc(ls('villa_user')||'')}" autocomplete="name" enterkeyhint="done"></div><button class="btn" data-a="setname">כניסה</button><p class="mu">רק לגרסת הניסיון: השם נקבע פעם אחת ואי אפשר להחליף אותו אחר כך. בגרסה הקבועה נכנסים עם שם משתמש וסיסמה.</p>`,
  home:()=>{const all=Object.values(mem).filter(w=>(w.uid||'')===uid()).sort((a,b)=>(b.closed||b.created)-(a.closed||a.created)),n=nm(q),
   f=all.filter(w=>!n||nm([w.city,full(w),w.journal,w.id,w.kind,dd(w.date)].join(' ')).includes(n)),
-  card=w=>`<button class="w" data-open="${w.id}"><b>${esc([full(w),w.city].filter(Boolean).join(', ')||'דיווח בלי כתובת')}</b><span class="mu">${esc(w.kind||'סוג לא נבחר')} · ${lrm(dd(w.date))}${w.journal?' · יומן '+esc(w.journal):''}</span><br>${w.state==='closed'?`<span class="tag">נסגר · ${lrm(w.id)}</span>`:w.bot==='לא'?'<span class="tag r">לא נסגר בבוט</span>':'<span class="tag">טיוטה</span>'}</button>`,
+  card=w=>`<button class="w" data-open="${w.id}"><b>${esc([full(w),w.city].filter(Boolean).join(', ')||'דיווח בלי כתובת')}</b><span class="mu">${esc(w.kind||'סוג לא נבחר')} · ${lrm(dd(w.date))}${w.journal?' · פנייה '+esc(w.journal):''}</span><br>${w.state==='closed'?`<span class="tag">נסגר · ${lrm(w.id)}</span>`:w.bot==='לא'?'<span class="tag r">לא נסגר בבוט</span>':'<span class="tag">טיוטה</span>'}</button>`,
   o=f.filter(w=>w.state==='open'),c=f.filter(w=>w.state==='closed');
-  return `${DEMO?'<p style="margin:0 0 14px;padding:10px 14px;background:var(--ml);border-radius:12px;color:var(--md);font-weight:700">גרסת הדגמה. הדיווחים נשמרים רק במכשיר הזה.</p>':''}<p style="margin:0 0 14px">שלום ${esc(user())}${LIVE&&!DEMO?' <button class="lnk" data-a="out">יציאה</button>':''}</p><button class="btn" data-a="new">דיווח חדש</button>
-  ${all.length>3?`<div class="f" style="margin:22px 0 0"><label for="srch">חיפוש דיווח</label><input id="srch" type="search" value="${esc(q)}" placeholder="עיר, כתובת, מספר יומן"></div>`:''}
+  return `${DEMO?'<p style="margin:0 0 14px;padding:10px 14px;background:var(--ml);border-radius:12px;color:var(--md);font-weight:700">גרסת הדגמה. הדיווחים נשמרים רק במכשיר הזה.</p>':''}<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:0 0 16px"><div><h2 id="gr" style="margin:0 0 4px">${esc(greet())}</h2><div id="gd" class="mu">${esc(clock())}</div></div>${LIVE&&!DEMO?'<button class="lnk" data-a="out" style="flex:none">יציאה</button>':''}</div><button class="btn" data-a="new">דיווח חדש</button>
+  ${all.length>3?`<div class="f" style="margin:22px 0 0"><label for="srch">חיפוש דיווח</label><input id="srch" type="search" value="${esc(q)}" placeholder="עיר, כתובת, מספר פנייה"></div>`:''}
   ${o.length?`<div class="sec-h"><h3>ממתינים לסגירה</h3><span class="mu">${o.length}</span></div>${o.map(card).join('')}`:''}
   ${c.length?`<div class="sec-h"><h3>עבודות שנסגרו</h3><span class="mu">${c.length}</span></div>${c.map(card).join('')}`:''}
   ${all.length?'':'<p class="mu" style="text-align:center;margin-top:26px">הדיווחים שלך יופיעו כאן. כל דיווח נשמר לבד בזמן המילוי.</p>'}${all.length&&!f.length?'<p class="mu">לא נמצא דיווח מתאים.</p>':''}`},
  form:()=>`<div class="steps">${STEPS.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div><h2>${STEPS[step]}</h2>`+[
-  ()=>`<div class="f"><div class="lb">קבלן מבצע</div><div style="font-size:19px">${esc(W.contractor)}</div></div>${inp('date','תאריך ביצוע','חובה',`type="date" max="${today()}"`)}${inp('journal','מספר יומן','לא חובה','inputmode="numeric"')}${inp('city','עיר','חובה','enterkeyhint="next"')}${inp('addr','כתובת','חובה · שם הרחוב','enterkeyhint="next"')}<div class="hn">${inp('hn','מספר בית','חובה','enterkeyhint="done" placeholder="10 או 10א"')}<div class="f"><div class="lb">כניסה <small>לא חובה</small></div><div class="en">${ENT.map(o=>`<button type="button" class="ch" data-en="${o}" aria-pressed="${W.en===o}" aria-label="כניסה ${o}">${o}׳</button>`).join('')}</div></div></div>`,
+  ()=>`<div class="f"><div class="lb">קבלן מבצע</div><div style="font-size:19px">${esc(W.contractor)}</div></div>${inp('date','תאריך ביצוע','חובה',`type="date" max="${today()}"`)}${inp('journal','מספר פנייה','לא חובה','inputmode="numeric"')}${inp('city','עיר','חובה','enterkeyhint="next"')}${inp('addr','כתובת','חובה · שם הרחוב','enterkeyhint="next"')}<div class="hn">${inp('hn','מספר בית','חובה','enterkeyhint="done" placeholder="10 או 10א"')}<div class="f"><div class="lb">כניסה <small>לא חובה</small></div><div class="en">${ENT.map(o=>`<button type="button" class="ch" data-en="${o}" aria-pressed="${W.en===o}" aria-label="כניסה ${o}">${o}׳</button>`).join('')}</div></div></div>`,
   ()=>`<div class="f${bad('bot')}"><div class="lb">האם העבודה נסגרה בבוט? <small>חובה</small></div>${choice('bot',['כן','לא'])}${W.bot==='לא'?`<div class="alarm" role="alert">${BOT_MSG}</div>`:''}</div>
    <div class="f${bad('kind')}"><div class="lb">סוג דיווח <small>חובה</small></div>${choice('kind',KINDS)}</div>
    <div class="f${bad('done')}"><div class="lb">מה בוצע <small>חובה · אפשרות אחת</small></div>${choice('done',WORKS,1)}</div>`,
   ()=>PH.map(([k,n,r])=>`<div class="f${bad(k)}"><div class="slot${W.ph[k].length?' ok':''}"><b>${n}</b> <small>${r?'חובה':'לא חובה'}</small>${W.ph[k].length?`<div class="th">${W.ph[k].map((p,i)=>`<div><img src="${p.d}" alt="${n} ${i+1}" data-img="${k}:${i}"><button type="button" data-rm="${k}:${i}" aria-label="מחיקת תמונה">×</button></div>`).join('')}</div>`:''}<div class="pk"><label>צילום<input type="file" id="c-${k}" data-ph="${k}" accept="image/*" capture="environment"></label><label>מהגלריה<input type="file" id="g-${k}" data-ph="${k}" accept="image/*" multiple></label></div></div></div>`).join(''),
   ()=>{const m=missing(W);return `<div class="sm">${rows(W).map(([a,b,s,r])=>`<button type="button" data-go="${s}"><span>${a}</span><span class="${r?'r':''}">${esc(b)}</span></button>`).join('')}${PH.map(([k,n,r])=>`<button type="button" data-go="2"><span>${n}</span><span class="${r&&!W.ph[k].length?'r':''}">${W.ph[k].length?(W.ph[k].length===1?'תמונה אחת':W.ph[k].length+' תמונות'):r?'חסרה':'אין'}</span></button>`).join('')}</div>${W.bot==='לא'?`<div class="alarm" role="alert">${BOT_MSG}</div>`:''}${m.length?`<p style="color:var(--red);font-weight:700">חסר: ${m.map(x=>x[1]).join(', ')}</p>`:''}`}
- ][step]()+`<div class="nx"><button class="btn" data-a="next">${step<2?'המשך':step===2?'לסיכום':'סגירת עבודה'}</button></div>${step===3?'<button class="lnk" data-a="del">מחיקת הדיווח</button>':''}`,
+ ][step]()+`<div class="nx"><button class="btn" data-a="next">${step<2?'המשך':step===2?'לסיכום':'סגירת עבודה'}</button></div>${step===3?(LIVE?'<p class="mu">בסגירת העבודה נשמר המיקום שלך בדיווח. יש לסגור מכתובת ההתקנה.</p>':'')+'<button class="lnk" data-a="del">מחיקת הדיווח</button>':''}`,
  done:()=>`<h2 style="margin-bottom:4px">העבודה נסגרה</h2><p style="margin:0 0 18px">דיווח ${lrm(W.id)} · ${lrm(fdt(W.closed))}</p>
   <button class="btn" data-a="share">שליחה בוואטסאפ</button><button class="btn sec" data-a="pdf">הורדת PDF</button><button class="btn sec" data-a="copy">העתקת הודעה</button>
   <div class="sec-h"><h3>פרטי הדיווח</h3><button class="lnk" data-a="edit">עריכה</button></div>
-  <div class="f"><label for="journal">מספר יומן <small>אפשר להשלים גם אחרי הסגירה</small></label><input id="journal" data-k="journal" inputmode="numeric" autocomplete="off" value="${esc(W.journal)}"></div>
-  <div class="sm">${rows(W).filter(r=>r[0]!=='מספר יומן').map(([a,b])=>`<button type="button" tabindex="-1" style="cursor:default"><span>${a}</span><span>${esc(b)}</span></button>`).join('')}</div>
+  <div class="f"><label for="journal">מספר פנייה <small>אפשר להשלים גם אחרי הסגירה</small></label><input id="journal" data-k="journal" inputmode="numeric" autocomplete="off" value="${esc(W.journal)}"></div>
+  <div class="sm">${rows(W).filter(r=>r[0]!=='מספר פנייה').map(([a,b,,x])=>`<button type="button" tabindex="-1" style="cursor:default"><span>${a}</span><span class="${x?'r':''}">${esc(b)}</span></button>`).join('')}</div>${W.loc&&W.loc.lat!=null?`<p><a class="lnk" target="_blank" rel="noopener" href="${mapUrl(W)}">פתיחת מיקום הסגירה במפה</a></p>`:''}
   <div class="th">${PH.flatMap(([k,n])=>W.ph[k].map((p,i)=>`<div><img src="${p.d}" alt="${n}" data-img="${k}:${i}"></div>`)).join('')}</div>
   <p style="margin-top:22px"><button class="btn" data-a="new">דיווח חדש</button></p><button class="lnk" data-a="del">מחיקת הדיווח</button>`
 };
-const rows=w=>[['קבלן מבצע',w.contractor,0],['תאריך ביצוע',w.date?lrm(dd(w.date)):'חסר',0,!w.date],['מספר יומן',w.journal||'לא הוזן',0],['עיר',w.city.trim()||'חסר',0,!w.city.trim()],['כתובת',w.addr.trim()||'חסר',0,!w.addr.trim()],['מספר בית',(w.hn||'').trim()||'חסר',0,!hasNo(w)],...(w.en?[['כניסה',w.en+'׳',0]]:[]),['נסגרה בבוט',w.bot||'חסר',1,w.bot!=='כן'],['סוג דיווח',w.kind||'חסר',1,!w.kind],['מה בוצע',w.done.join(', ')||'חסר',1,w.done.length!==1]];
-function draw(){app.innerHTML=V[scr]();$('#back').hidden=['home','name','login'].includes(scr);$('#ttl').textContent=scr==='form'&&W.kind==='החלפת סיב'?'דיווח החלפת סיב':'דיווח התקנת וילה';prog();if(scr==='done')prep()}
+const rows=w=>[['קבלן מבצע',w.contractor,0],['תאריך ביצוע',w.date?lrm(dd(w.date)):'חסר',0,!w.date],['מספר פנייה',w.journal||'לא הוזן',0],['עיר',w.city.trim()||'חסר',0,!w.city.trim()],['כתובת',w.addr.trim()||'חסר',0,!w.addr.trim()],['מספר בית',(w.hn||'').trim()||'חסר',0,!hasNo(w)],...(w.en?[['כניסה',w.en+'׳',0]]:[]),['נסגרה בבוט',w.bot||'חסר',1,w.bot!=='כן'],['סוג דיווח',w.kind||'חסר',1,!w.kind],['מה בוצע',w.done.join(', ')||'חסר',1,w.done.length!==1],...(w.loc?[['מיקום בסגירה',locTxt(w),3,locBad(w)]]:[])];
+function draw(){app.innerHTML=V[scr]();$('#back').hidden=['home','name','login'].includes(scr);$('#ttl').textContent=scr==='form'&&W.kind==='החלפת סיב'?'דיווח החלפת סיב':'דיווח התקנת וילה';prog();if(scr==='done'){prep();const w=W;if(LIVE&&w.loc&&w.loc.lat!=null&&!w.loc.key&&!w._t){Object.defineProperty(w,'_t',{value:1,configurable:true});compare(w).then(()=>{if(w.loc.key){save(w);if(W===w&&scr==='done'&&document.activeElement?.id!=='journal')draw()}})}}}
 
 /* ===== תמונות ===== */
 const ld=d=>new Promise((ok,no)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=no;m.src=d});
@@ -213,9 +241,9 @@ async function mkPDF(w){
   const wrap=(t,mw)=>{const L=[];let l='';for(const s of String(t).split(' ')){const n=l?l+' '+s:s;if(x.measureText(n).width>mw&&l){L.push(l);l=s}else l=n}L.push(l);return L};
   np();x.font='bold 44px Arial';x.fillStyle=INK;x.fillText('דיווח '+w.kind,PW-M,y+44);y+=72;
   x.font='24px Arial';x.fillStyle='#666';x.fillText('הופק: '+lrm(fdt(Date.now())),PW-M,y);y+=20;x.fillStyle=INK;x.fillRect(M,y,PW-2*M,5);y+=32;
-  for(const[a,b]of[['מספר דיווח',lrm(w.id)],...rows(w),['נסגר בתאריך',lrm(fdt(w.closed))]]){x.font='bold 26px Arial';const la=wrap(a,380);x.font='26px Arial';const lb=wrap(b,PW-2*M-420),rh=Math.max(la.length,lb.length)*36+16;
+  for(const[a,b,,red]of[['מספר דיווח',lrm(w.id)],...rows(w),['נסגר בתאריך',lrm(fdt(w.closed))],...(w.loc&&w.loc.lat!=null?[['נ.צ בסגירה',lrm(w.loc.lat.toFixed(6)+', '+w.loc.lon.toFixed(6))]]:[])]){x.font='bold 26px Arial';const la=wrap(a,380);x.font='26px Arial';const lb=wrap(b,PW-2*M-420),rh=Math.max(la.length,lb.length)*36+16;
     if(y+rh>H-M){fin();np()}
-    x.font='bold 26px Arial';x.fillStyle=INK;la.forEach((t,k)=>x.fillText(t,PW-M,y+30+k*36));x.font='26px Arial';x.fillStyle='#000';lb.forEach((t,k)=>x.fillText(t,PW-M-400,y+30+k*36));
+    x.font='bold 26px Arial';x.fillStyle=INK;la.forEach((t,k)=>x.fillText(t,PW-M,y+30+k*36));x.font=(red?'bold ':'')+'26px Arial';x.fillStyle=red?'#d40000':'#000';lb.forEach((t,k)=>x.fillText(t,PW-M-400,y+30+k*36));
     y+=rh;x.strokeStyle='#ddd';x.beginPath();x.moveTo(M,y-6);x.lineTo(PW-M,y-6);x.stroke()}
   fin();
   for(const[k,t]of PH){const arr=w.ph[k];for(let j=0;j<arr.length;j++){np();const P=18,cap=t+(arr.length>1?' ('+(j+1)+'/'+arr.length+')':'');
@@ -229,9 +257,10 @@ async function mkPDF(w){
   const xr=len,T=3+3*N;add('xref\n0 '+T+'\n0000000000 65535 f \n');for(let n=1;n<T;n++)add(String(offs[n]).padStart(10,'0')+' 00000 n \n');add('trailer\n<</Size '+T+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF');
   return new Blob(parts,{type:'application/pdf'})}
 let pdf={k:'',b:null,p:null};
-const prep=()=>{const w=W,k=w.id+w.closed+w.journal;if(pdf.k===k)return pdf.p;const o=pdf={k,b:null,p:null};o.p=mkPDF(w).then(b=>o.b=b);o.p.catch(()=>{if(pdf===o)pdf={k:''}});return o.p};
+const prep=()=>{const w=W,k=w.id+w.closed+w.journal+JSON.stringify(w.loc||0);if(pdf.k===k)return pdf.p;const o=pdf={k,b:null,p:null};o.p=mkPDF(w).then(b=>o.b=b);o.p.catch(()=>{if(pdf===o)pdf={k:''}});return o.p};
 const fname=w=>'report-'+w.date+'-'+w.id+'.pdf';
-const msg=w=>['*דיווח '+w.kind+'*','עיר: '+w.city.trim(),'כתובת: '+full(w),'תאריך: '+dd(w.date),w.journal?'מספר יומן: '+w.journal:'',w.done.length?'בוצע: '+w.done.join(', '):'','נסגרה בבוט: '+w.bot,'קבלן: '+w.contractor,'מספר דיווח: '+w.id].filter(Boolean).join('\n');
+const mapUrl=w=>'https://www.google.com/maps?q='+w.loc.lat.toFixed(6)+','+w.loc.lon.toFixed(6);
+const msg=w=>['*דיווח '+w.kind+'*','עיר: '+w.city.trim(),'כתובת: '+full(w),'תאריך: '+dd(w.date),w.journal?'מספר פנייה: '+w.journal:'',w.done.length?'בוצע: '+w.done.join(', '):'','נסגרה בבוט: '+w.bot,'קבלן: '+w.contractor,'מספר דיווח: '+w.id,w.loc?(locBad(w)?'*שים לב* – ':'')+'מיקום בסגירה: '+locTxt(w):'',w.loc&&w.loc.lat!=null?mapUrl(w):''].filter(Boolean).join('\n');
 const copy=async quiet=>{try{await navigator.clipboard.writeText(msg(W));quiet||toast('ההודעה הועתקה');return 1}catch(e){quiet||toast('ההעתקה לא הצליחה');return 0}};
 let DL=null;
 if(inClaude)window.claude.use('downloads').then(d=>DL=d).catch(()=>{});
@@ -253,7 +282,9 @@ const A={
  new(){W=blank();go('form',0)},
  async next(){
   if(step===3){const m=missing(W);if(W.bot==='לא')return botAlert();if(m.length){toast('יש פרטים חסרים');const s=m[0][2];step=s;errs=m.map(x=>x[0]);mark();draw();return $('.bad')?.scrollIntoView({block:'center'})}
-   W.state='closed';W.closed=Date.now();clearTimeout(st);await save(W);return go('done')}
+   const w=W,b=$('[data-a=next]');if(b.disabled)return;b.disabled=true;b.textContent='סוגר את העבודה…';clearTimeout(st);
+   try{if(LIVE){if(!w.loc||w.loc.lat==null)w.loc=await limit(getPos(),25e3)||{err:'no',at:Date.now()};await limit(compare(w),6000)}}catch(e){}
+   w.state='closed';w.closed=Date.now();await save(w);if(W===w&&scr==='form')go('done');return}
   const m=missing(W).filter(x=>x[2]===step);if(m.length){errs=m.map(x=>x[0]);draw();toast('חסר: '+m.map(x=>x[1]).join(', '));return $('.bad').scrollIntoView({block:'center'})}
   save(W);go('form',step+1)},
  share(){if(pdf.b&&pdf.p)return sendNow();toast('מכין את הדוח…');prep().then(()=>{const o=modal('<h3>הדוח מוכן</h3><button class="btn" data-x id="rdy">שליחה בוואטסאפ</button>');o.querySelector('#rdy').onclick=sendNow},()=>toast('הכנת הדוח נכשלה'))},
@@ -276,7 +307,7 @@ app.addEventListener('click',e=>{const t=e.target.closest('button,img');if(!t)re
 app.addEventListener('input',e=>{const t=e.target;if(t.id==='srch'){q=t.value;const p=t.selectionStart;draw();const n=$('#srch');n.focus();try{n.setSelectionRange(p,p)}catch(x){}return}
  const k=t.dataset.k;if(!k)return;W[k]=t.value;later();if(t.value.trim())t.closest('.f').classList.remove('bad');prog();if(k==='city'||k==='addr')suggest(t)});
 app.addEventListener('change',e=>{const t=e.target;if(t.dataset.ph&&t.files.length){const f=[...t.files];t.value='';addPhotos(t.dataset.ph,f)}else if(t.id==='addr'&&!hasNo(W)){const m=t.value.trim().match(/^(.*[^\d\s])\s+(\d+)\s*([א-ת]?)$/);if(m)streets().then(a=>{if(scr!=='form'||step||W.addr!==t.value||(a[W.city.trim()]||[]).includes(t.value.trim()))return;W.addr=m[1];W.hn=m[2]+m[3];save(W);draw();toast('מספר הבית הועבר לשדה שלו')})}
- else if(t.id==='journal'&&scr==='done'){save(W);prep();toast('מספר היומן נשמר')}});
+ else if(t.id==='journal'&&scr==='done'){save(W);prep();toast('מספר הפנייה נשמר')}});
 app.addEventListener('focusin',e=>{if(e.target.dataset.k==='city')streets()});
 app.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest?.('.f')?.querySelector('.sug'))closeSug()},150));
 app.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.target.form)return;e.preventDefault();closeSug();if(e.target.id==='uname')return A.setname();const l=[...app.querySelectorAll('input[data-k]')],n=l[l.indexOf(e.target)+1];n?n.focus():e.target.blur()});
