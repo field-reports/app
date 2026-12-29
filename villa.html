@@ -59,6 +59,7 @@ input[type=date]{direction:ltr;text-align:right;-webkit-appearance:none}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
 .ch{border:2px solid var(--ln);border-radius:14px;min-height:60px;font-size:18px;font-weight:700;background:#fff;padding:6px}
 .ch[aria-pressed=true]{background:var(--m);border-color:var(--m);color:#fff}
+.hn{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px}.en{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.en .ch{min-height:54px;padding:0}
 .sug{position:absolute;inset-inline:0;top:100%;z-index:9;background:#fff;border:2px solid var(--m);border-radius:14px;margin-top:4px;max-height:236px;overflow:auto;box-shadow:0 12px 28px #0003}
 .sug button{display:block;width:100%;text-align:right;padding:11px 14px;border-bottom:1px solid var(--ln)}
 .alarm{border:3px solid var(--red);border-radius:14px;background:#fff;color:var(--red);font-weight:800;font-size:20px;line-height:1.25;padding:14px;margin:12px 0 0}
@@ -114,11 +115,14 @@ let tt;const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearT
 
 /* ===== הגדרת הטופס ===== */
 const KINDS=['התקנת וילה','החלפת סיב'],WORKS=['השחלה','מתיחה','חפירת גינה'];
+const ENT=['א','ב','ג','ד'];
 const PH=[['entry','סיב חדירה',1],['cab','סיב בארון',1],['pits','תמונת בורות',0],['free','תמונה חופשית',0]];
 const BOT_MSG='עליך לסגור את העבודה בבוט';
 const STEPS=['פרטי העבודה','מה בוצע','תמונות','סיכום וסגירה'];
-const REQ=[['date','תאריך ביצוע',0],['city','עיר',0],['addr','כתובת',0],['bot','האם העבודה נסגרה בבוט',1],['kind','סוג דיווח',1]];
-const missing=w=>[...REQ.filter(([k])=>!String(w[k]||'').trim()),...(w.done.length===1?[]:[['done','מה בוצע',1]]),...PH.filter(([k,,r])=>r&&!w.ph[k].length).map(([k,n])=>[k,'תמונה: '+n,2])];
+const REQ=[['date','תאריך ביצוע',0],['city','עיר',0],['addr','כתובת',0],['hn','מספר בית',0],['bot','האם העבודה נסגרה בבוט',1],['kind','סוג דיווח',1]];
+const hasNo=w=>/\d/.test(w.hn||'');
+const full=w=>[w.addr,w.hn,w.en?'כניסה '+w.en:''].map(v=>String(v||'').trim()).filter(Boolean).join(' ');
+const missing=w=>[...REQ.filter(([k])=>k==='hn'?!hasNo(w):!String(w[k]||'').trim()),...(w.done.length===1?[]:[['done','מה בוצע',1]]),...PH.filter(([k,,r])=>r&&!w.ph[k].length).map(([k,n])=>[k,'תמונה: '+n,2])];
 
 /* ===== שמירה במכשיר ===== */
 let mem={},dbp=null;
@@ -132,7 +136,7 @@ let st;const later=()=>{clearTimeout(st);st=setTimeout(()=>W&&save(W),300)};
 let W=null,step=0,scr='home',errs=[],q='';
 const mark=()=>{try{W&&scr!=='home'?sessionStorage.setItem('cur',JSON.stringify([W.id,step,scr])):sessionStorage.removeItem('cur')}catch(e){}};
 const newId=()=>{let n;do n=String(10000+Math.floor(Math.random()*90000))+'-'+String(new Date().getFullYear()).slice(2);while(mem[n]);return n};
-const blank=()=>({id:newId(),state:'open',contractor:user(),uid:uid(),date:today(),journal:'',city:'',addr:'',bot:'',kind:'',done:[],ph:{entry:[],cab:[],pits:[],free:[]},created:Date.now()});
+const blank=()=>({id:newId(),state:'open',contractor:user(),uid:uid(),date:today(),journal:'',city:'',addr:'',hn:'',en:'',bot:'',kind:'',done:[],ph:{entry:[],cab:[],pits:[],free:[]},created:Date.now()});
 const go=(s,n=0)=>{scr=s;step=n;errs=[];mark();draw();scrollTo(0,0)};
 
 /* ===== חלונות ===== */
@@ -151,7 +155,7 @@ async function suggest(el){
   closeSug();if(!l.length||(l.length===1&&l[0]===v))return;
   const b=document.createElement('div');b.className='sug';b.innerHTML=l.map(x=>`<button type="button">${esc(x)}</button>`).join('');
   b.onpointerdown=e=>e.preventDefault();
-  b.onclick=e=>{if(e.target.tagName!=='BUTTON')return;el.value=e.target.textContent+(k==='addr'?' ':'');W[k]=el.value;later();prog();closeSug();if(k==='city')$('#addr').focus();else el.focus()};
+  b.onclick=e=>{if(e.target.tagName!=='BUTTON')return;el.value=e.target.textContent;W[k]=el.value=el.value.trim();later();prog();closeSug();$(k==='city'?'#addr':'#hn').focus()};
   el.parentNode.append(b)}
 const closeSug=()=>document.querySelectorAll('.sug').forEach(e=>e.remove());
 
@@ -166,8 +170,8 @@ const V={
  login:()=>`<h2>כניסה לאפליקציה</h2><form id="lf"><div class="f"><label for="em">שם משתמש <small>אימייל</small></label><input id="em" name="username" type="email" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(ls('villa_email')||'')}"></div><div class="f"><label for="pw">סיסמה</label><input id="pw" name="password" type="password" dir="ltr" autocomplete="current-password"></div><p id="lerr" role="alert" style="color:var(--red);font-weight:700;margin:0 0 12px"></p><button class="btn" id="lgo">כניסה</button></form><p class="mu">שכחת סיסמה? פנה למנהל.</p>`,
  name:()=>`<h2>מי הקבלן המבצע?</h2><div class="f"><label for="uname">שם הקבלן</label><input id="uname" value="${esc(ls('villa_user')||'')}" autocomplete="name" enterkeyhint="done"></div><button class="btn" data-a="setname">כניסה</button><p class="mu">רק לגרסת הניסיון: השם נקבע פעם אחת ואי אפשר להחליף אותו אחר כך. בגרסה הקבועה נכנסים עם שם משתמש וסיסמה.</p>`,
  home:()=>{const all=Object.values(mem).filter(w=>(w.uid||'')===uid()).sort((a,b)=>(b.closed||b.created)-(a.closed||a.created)),n=nm(q),
-  f=all.filter(w=>!n||nm([w.city,w.addr,w.journal,w.id,w.kind,dd(w.date)].join(' ')).includes(n)),
-  card=w=>`<button class="w" data-open="${w.id}"><b>${esc([w.addr,w.city].filter(Boolean).join(', ')||'דיווח בלי כתובת')}</b><span class="mu">${esc(w.kind||'סוג לא נבחר')} · ${lrm(dd(w.date))}${w.journal?' · יומן '+esc(w.journal):''}</span><br>${w.state==='closed'?`<span class="tag">נסגר · ${lrm(w.id)}</span>`:w.bot==='לא'?'<span class="tag r">לא נסגר בבוט</span>':'<span class="tag">טיוטה</span>'}</button>`,
+  f=all.filter(w=>!n||nm([w.city,full(w),w.journal,w.id,w.kind,dd(w.date)].join(' ')).includes(n)),
+  card=w=>`<button class="w" data-open="${w.id}"><b>${esc([full(w),w.city].filter(Boolean).join(', ')||'דיווח בלי כתובת')}</b><span class="mu">${esc(w.kind||'סוג לא נבחר')} · ${lrm(dd(w.date))}${w.journal?' · יומן '+esc(w.journal):''}</span><br>${w.state==='closed'?`<span class="tag">נסגר · ${lrm(w.id)}</span>`:w.bot==='לא'?'<span class="tag r">לא נסגר בבוט</span>':'<span class="tag">טיוטה</span>'}</button>`,
   o=f.filter(w=>w.state==='open'),c=f.filter(w=>w.state==='closed');
   return `${DEMO?'<p style="margin:0 0 14px;padding:10px 14px;background:var(--ml);border-radius:12px;color:var(--md);font-weight:700">גרסת הדגמה. הדיווחים נשמרים רק במכשיר הזה.</p>':''}<p style="margin:0 0 14px">שלום ${esc(user())}${LIVE&&!DEMO?' <button class="lnk" data-a="out">יציאה</button>':''}</p><button class="btn" data-a="new">דיווח חדש</button>
   ${all.length>3?`<div class="f" style="margin:22px 0 0"><label for="srch">חיפוש דיווח</label><input id="srch" type="search" value="${esc(q)}" placeholder="עיר, כתובת, מספר יומן"></div>`:''}
@@ -175,7 +179,7 @@ const V={
   ${c.length?`<div class="sec-h"><h3>עבודות שנסגרו</h3><span class="mu">${c.length}</span></div>${c.map(card).join('')}`:''}
   ${all.length?'':'<p class="mu" style="text-align:center;margin-top:26px">הדיווחים שלך יופיעו כאן. כל דיווח נשמר לבד בזמן המילוי.</p>'}${all.length&&!f.length?'<p class="mu">לא נמצא דיווח מתאים.</p>':''}`},
  form:()=>`<div class="steps">${STEPS.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div><h2>${STEPS[step]}</h2>`+[
-  ()=>`<div class="f"><div class="lb">קבלן מבצע</div><div style="font-size:19px">${esc(W.contractor)}</div></div>${inp('date','תאריך ביצוע','חובה',`type="date" max="${today()}"`)}${inp('journal','מספר יומן','לא חובה','inputmode="numeric"')}${inp('city','עיר','חובה','enterkeyhint="next"')}${inp('addr','כתובת','חובה · רחוב ומספר בית','enterkeyhint="next"')}`,
+  ()=>`<div class="f"><div class="lb">קבלן מבצע</div><div style="font-size:19px">${esc(W.contractor)}</div></div>${inp('date','תאריך ביצוע','חובה',`type="date" max="${today()}"`)}${inp('journal','מספר יומן','לא חובה','inputmode="numeric"')}${inp('city','עיר','חובה','enterkeyhint="next"')}${inp('addr','כתובת','חובה · שם הרחוב','enterkeyhint="next"')}<div class="hn">${inp('hn','מספר בית','חובה','enterkeyhint="done" placeholder="10 או 10א"')}<div class="f"><div class="lb">כניסה <small>לא חובה</small></div><div class="en">${ENT.map(o=>`<button type="button" class="ch" data-en="${o}" aria-pressed="${W.en===o}" aria-label="כניסה ${o}">${o}׳</button>`).join('')}</div></div></div>`,
   ()=>`<div class="f${bad('bot')}"><div class="lb">האם העבודה נסגרה בבוט? <small>חובה</small></div>${choice('bot',['כן','לא'])}${W.bot==='לא'?`<div class="alarm" role="alert">${BOT_MSG}</div>`:''}</div>
    <div class="f${bad('kind')}"><div class="lb">סוג דיווח <small>חובה</small></div>${choice('kind',KINDS)}</div>
    <div class="f${bad('done')}"><div class="lb">מה בוצע <small>חובה · אפשרות אחת</small></div>${choice('done',WORKS,1)}</div>`,
@@ -190,7 +194,7 @@ const V={
   <div class="th">${PH.flatMap(([k,n])=>W.ph[k].map((p,i)=>`<div><img src="${p.d}" alt="${n}" data-img="${k}:${i}"></div>`)).join('')}</div>
   <p style="margin-top:22px"><button class="btn" data-a="new">דיווח חדש</button></p><button class="lnk" data-a="del">מחיקת הדיווח</button>`
 };
-const rows=w=>[['קבלן מבצע',w.contractor,0],['תאריך ביצוע',w.date?lrm(dd(w.date)):'חסר',0,!w.date],['מספר יומן',w.journal||'לא הוזן',0],['עיר',w.city.trim()||'חסר',0,!w.city.trim()],['כתובת',w.addr.trim()||'חסר',0,!w.addr.trim()],['נסגרה בבוט',w.bot||'חסר',1,w.bot!=='כן'],['סוג דיווח',w.kind||'חסר',1,!w.kind],['מה בוצע',w.done.join(', ')||'חסר',1,w.done.length!==1]];
+const rows=w=>[['קבלן מבצע',w.contractor,0],['תאריך ביצוע',w.date?lrm(dd(w.date)):'חסר',0,!w.date],['מספר יומן',w.journal||'לא הוזן',0],['עיר',w.city.trim()||'חסר',0,!w.city.trim()],['כתובת',w.addr.trim()||'חסר',0,!w.addr.trim()],['מספר בית',(w.hn||'').trim()||'חסר',0,!hasNo(w)],...(w.en?[['כניסה',w.en+'׳',0]]:[]),['נסגרה בבוט',w.bot||'חסר',1,w.bot!=='כן'],['סוג דיווח',w.kind||'חסר',1,!w.kind],['מה בוצע',w.done.join(', ')||'חסר',1,w.done.length!==1]];
 function draw(){app.innerHTML=V[scr]();$('#back').hidden=['home','name','login'].includes(scr);$('#ttl').textContent=scr==='form'&&W.kind==='החלפת סיב'?'דיווח החלפת סיב':'דיווח התקנת וילה';prog();if(scr==='done')prep()}
 
 /* ===== תמונות ===== */
@@ -217,7 +221,7 @@ async function mkPDF(w){
   for(const[k,t]of PH){const arr=w.ph[k];for(let j=0;j<arr.length;j++){np();const P=18,cap=t+(arr.length>1?' ('+(j+1)+'/'+arr.length+')':'');
     const m=await ld(arr[j].d),s=Math.min((PW-2*P)/m.width,(H-2*P)/m.height),iw=m.width*s,ih=m.height*s,px=(PW-iw)/2,py=(H-ih)/2;x.drawImage(m,px,py,iw,ih);
     x.font='bold 28px Arial';const cw=x.measureText(cap).width+28,r=px+iw;x.fillStyle=INK;x.fillRect(r-cw-10,py+10,cw,46);x.fillStyle='#fff';x.fillText(cap,r-24,py+43);
-    const L=['צולם: '+lrm(fdt(arr[j].at)),w.addr.trim()+', '+w.city.trim()];x.font='bold 26px Arial';const bw=Math.min(iw-20,Math.max(...L.map(q=>x.measureText(q).width))+32),bh=90,by=py+ih-bh-10;x.fillStyle='rgba(0,0,0,.62)';x.fillRect(r-bw-10,by,bw,bh);x.fillStyle='#fff';L.forEach((q,i)=>x.fillText(q,r-26,by+38+i*36));fin()}}
+    const L=['צולם: '+lrm(fdt(arr[j].at)),full(w)+', '+w.city.trim()];x.font='bold 26px Arial';const bw=Math.min(iw-20,Math.max(...L.map(q=>x.measureText(q).width))+32),bh=90,by=py+ih-bh-10;x.fillStyle='rgba(0,0,0,.62)';x.fillRect(r-bw-10,by,bw,bh);x.fillStyle='#fff';L.forEach((q,i)=>x.fillText(q,r-26,by+38+i*36));fin()}}
   const N=pages.length,E=new TextEncoder(),parts=[],offs=[];let len=0;
   const add=b=>{const u=typeof b==='string'?E.encode(b):b;parts.push(u);len+=u.length},obj=(n,...b)=>{offs[n]=len;add(n+' 0 obj\n');b.forEach(add);add('\nendobj\n')};
   add('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,'<</Type/Pages/Count '+N+'/Kids['+pages.map((_,k)=>5+3*k+' 0 R').join(' ')+']>>');
@@ -227,7 +231,7 @@ async function mkPDF(w){
 let pdf={k:'',b:null,p:null};
 const prep=()=>{const w=W,k=w.id+w.closed+w.journal;if(pdf.k===k)return pdf.p;const o=pdf={k,b:null,p:null};o.p=mkPDF(w).then(b=>o.b=b);o.p.catch(()=>{if(pdf===o)pdf={k:''}});return o.p};
 const fname=w=>'report-'+w.date+'-'+w.id+'.pdf';
-const msg=w=>['*דיווח '+w.kind+'*','עיר: '+w.city.trim(),'כתובת: '+w.addr.trim(),'תאריך: '+dd(w.date),w.journal?'מספר יומן: '+w.journal:'',w.done.length?'בוצע: '+w.done.join(', '):'','נסגרה בבוט: '+w.bot,'קבלן: '+w.contractor,'מספר דיווח: '+w.id].filter(Boolean).join('\n');
+const msg=w=>['*דיווח '+w.kind+'*','עיר: '+w.city.trim(),'כתובת: '+full(w),'תאריך: '+dd(w.date),w.journal?'מספר יומן: '+w.journal:'',w.done.length?'בוצע: '+w.done.join(', '):'','נסגרה בבוט: '+w.bot,'קבלן: '+w.contractor,'מספר דיווח: '+w.id].filter(Boolean).join('\n');
 const copy=async quiet=>{try{await navigator.clipboard.writeText(msg(W));quiet||toast('ההודעה הועתקה');return 1}catch(e){quiet||toast('ההעתקה לא הצליחה');return 0}};
 let DL=null;
 if(inClaude)window.claude.use('downloads').then(d=>DL=d).catch(()=>{});
@@ -260,17 +264,19 @@ const A={
 };
 
 $('#back').onclick=()=>{clearTimeout(st);if(scr==='form'&&step>0){save(W);return go('form',step-1)}
- if(scr==='form'){const e=!W.city&&!W.addr&&!W.journal&&!W.kind&&!W.bot&&!W.done.length&&!Object.values(W.ph).some(p=>p.length);e?del(W.id):save(W)}W=null;go('home')};
+ if(scr==='form'){const e=!W.city&&!W.addr&&!W.hn&&!W.en&&!W.journal&&!W.kind&&!W.bot&&!W.done.length&&!Object.values(W.ph).some(p=>p.length);e?del(W.id):save(W)}W=null;go('home')};
 app.addEventListener('click',e=>{const t=e.target.closest('button,img');if(!t)return;const d=t.dataset;
  if(d.a)A[d.a]();
  else if(d.open){W=mem[d.open];W.state==='closed'?go('done'):go('form',W.city&&W.addr?3:0)}
+ else if(d.en){W.en=W.en===d.en?'':d.en;save(W);app.querySelectorAll('[data-en]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.en===W.en))}
  else if(d.go)go('form',+d.go);
  else if(d.c){if('m'in d)W[d.c]=[d.v];else W[d.c]=d.v;errs=errs.filter(x=>x!==d.c);save(W);const y=scrollY;draw();scrollTo(0,y);app.querySelector(`[data-c="${d.c}"][data-v="${d.v}"]`).focus({preventScroll:true});if(d.c==='bot'&&d.v==='לא')botAlert()}
  else if(d.rm){const[k,i]=d.rm.split(':');W.ph[k].splice(+i,1);save(W);const y=scrollY;draw();scrollTo(0,y)}
  else if(d.img){const[k,i]=d.img.split(':');modal(`<img src="${W.ph[k][i].d}" alt=""><button class="btn" data-x>סגירה</button>`)}});
 app.addEventListener('input',e=>{const t=e.target;if(t.id==='srch'){q=t.value;const p=t.selectionStart;draw();const n=$('#srch');n.focus();try{n.setSelectionRange(p,p)}catch(x){}return}
  const k=t.dataset.k;if(!k)return;W[k]=t.value;later();if(t.value.trim())t.closest('.f').classList.remove('bad');prog();if(k==='city'||k==='addr')suggest(t)});
-app.addEventListener('change',e=>{const t=e.target;if(t.dataset.ph&&t.files.length){const f=[...t.files];t.value='';addPhotos(t.dataset.ph,f)}else if(t.id==='journal'&&scr==='done'){save(W);prep();toast('מספר היומן נשמר')}});
+app.addEventListener('change',e=>{const t=e.target;if(t.dataset.ph&&t.files.length){const f=[...t.files];t.value='';addPhotos(t.dataset.ph,f)}else if(t.id==='addr'&&!hasNo(W)){const m=t.value.trim().match(/^(.*[^\d\s])\s+(\d+)\s*([א-ת]?)$/);if(m)streets().then(a=>{if(scr!=='form'||step||W.addr!==t.value||(a[W.city.trim()]||[]).includes(t.value.trim()))return;W.addr=m[1];W.hn=m[2]+m[3];save(W);draw();toast('מספר הבית הועבר לשדה שלו')})}
+ else if(t.id==='journal'&&scr==='done'){save(W);prep();toast('מספר היומן נשמר')}});
 app.addEventListener('focusin',e=>{if(e.target.dataset.k==='city')streets()});
 app.addEventListener('focusout',()=>setTimeout(()=>{if(!document.activeElement?.closest?.('.f')?.querySelector('.sug'))closeSug()},150));
 app.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT'||e.target.form)return;e.preventDefault();closeSug();if(e.target.id==='uname')return A.setname();const l=[...app.querySelectorAll('input[data-k]')],n=l[l.indexOf(e.target)+1];n?n.focus():e.target.blur()});
