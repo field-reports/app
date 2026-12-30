@@ -157,6 +157,10 @@ const go=(s,n=0)=>{scr=s;step=n;errs=[];mark();draw();scrollTo(0,0)};
 const modal=(html,cls='')=>{const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="box ${cls}" role="dialog" aria-modal="true">${html}</div>`;document.body.append(o);const f=o.querySelector('button,a');f&&f.focus({preventScroll:true});o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-x]'))o.remove()});return o};
 const botAlert=()=>modal(`<div class="stop">${BOT_MSG}</div><p style="text-align:center">אי אפשר לסגור את הדיווח עד שהעבודה נסגרת בבוט. הדיווח נשמר, ואפשר לחזור אליו.</p><button class="btn" data-x>הבנתי</button>`,'al');
 
+/* המיקום כבוי או לא אושר: מודיעים לטכנאי, והוא מחליט. לא חוסמים סגירה. true = לנסות שוב, false = לסגור בלי מיקום, null = חזרה לדיווח */
+const locAsk=err=>new Promise(res=>{const o=modal(`<h3 style="color:var(--red)">${err==='denied'?'אין אישור למיקום':'המיקום בטלפון כבוי'}</h3><p>${err==='denied'?'צריך לאשר לאפליקציה גישה למיקום: בהגדרות הטלפון או הדפדפן, ליד כתובת האתר, ואז לנסות שוב.':'הדלק את המיקום (GPS) בהגדרות הטלפון, ואז נסה שוב. אם אתה בתוך מבנה, צא לרגע החוצה.'}</p><button class="btn" id="l1">הדלקתי, נסה שוב</button><button class="btn sec" id="l2">סגירה בלי מיקום</button><p class="mu" style="margin:12px 0 0">דיווח בלי מיקום מסומן באדום אצל המנהל.</p>`);let v=null;
+  o.querySelector('#l1').onclick=()=>{v=true;o.remove()};o.querySelector('#l2').onclick=()=>{v=false;o.remove()};const mo=new MutationObserver(()=>{if(!o.isConnected){mo.disconnect();res(v)}});mo.observe(document.body,{childList:true})});
+
 /* ===== ערים ורחובות ===== */
 let strP=null;const streets=()=>strP||(strP=fetch(LIVE?'./villa-streets.json':'./streets.json').then(r=>r.ok?r.json():{}).catch(()=>{strP=null;return{}}));
 const nm=t=>String(t||'').replace(/[׳'’`"״]/g,'').replace(/[-–—־]/g,' ').replace(/קריית/g,'קרית').replace(/\s+/g,' ').trim();
@@ -311,7 +315,7 @@ const A={
  async next(){
   if(step===3){const m=missing(W);if(W.bot==='לא')return botAlert();if(m.length){toast('יש פרטים חסרים');const s=m[0][2];step=s;errs=m.map(x=>x[0]);mark();draw();return $('.bad')?.scrollIntoView({block:'center'})}
    const w=W,b=$('[data-a=next]');if(b.disabled)return;b.disabled=true;b.textContent='סוגר את העבודה…';clearTimeout(st);
-   try{if(LIVE){if(!w.loc||w.loc.lat==null)w.loc=await limit(getPos(),25e3)||{err:'no',at:Date.now()};await limit(compare(w),6000)}}catch(e){}
+   try{if(LIVE){if(!w.loc||w.loc.lat==null){const take=async()=>await limit(getPos(),25e3)||{err:'no',at:Date.now()};w.loc=await take();while(w.loc.lat==null){const go2=await locAsk(w.loc.err);if(go2===null){delete w.loc;b.disabled=false;b.textContent='סגירת עבודה';return}if(!go2)break;b.textContent='מחפש מיקום…';w.loc=await take()}b.textContent='סוגר את העבודה…'}await limit(compare(w),6000)}}catch(e){}
    w.state='closed';w.closed=Date.now();w.wid=w.wid||uuid();w.sent=false;delete w.srv;await save(w);if(W===w&&scr==='form')go('done');sync();return}
   const m=missing(W).filter(x=>x[2]===step);if(m.length){errs=m.map(x=>x[0]);draw();toast('חסר: '+m.map(x=>x[1]).join(', '));return $('.bad').scrollIntoView({block:'center'})}
   save(W);go('form',step+1)},
