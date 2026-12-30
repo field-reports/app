@@ -128,7 +128,7 @@ let tt;const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearT
 /* ===== הגדרת הטופס ===== */
 const SRK='סרק',KINDS=['התקנת וילה','החלפת סיב',SRK],WORKS=['השחלה','מתיחה','חפירת גינה'];
 const ENT=['א','ב','ג','ד'];
-const PH=[['entry','סיב חדירה',1],['cab','סיב בארון',1],['pits','תמונת בורות',0],['free','תמונה חופשית',0]];
+const PH=[['entry','סיב בדירה',1],['cab','סיב בארון',1],['pits','תמונת בורות',0],['free','תמונה חופשית',0]];
 const PH_SRK=[['s1','תמונה 1',0],['s2','תמונה 2',0]],isSrk=w=>w.kind==='סרק',phOf=w=>isSrk(w)?PH_SRK:PH;   // סרק: שתי תמונות, לא חובה
 const WHY=['מועד אינו נוח – תואם מחדש','לקוח לא עונה / מאותר','הועבר לטיפול חשמלאי','לקוח לא מעוניין','נדרש אישור שכן / ועד','לקוח מתנגד לתוואי','אין אישור ממפקח לאקסטרה','אין ארון סיב','הועבר לטיפול תשתיות','סיב קיים / בניין'];
 const EMPTY={cust:'',why:[],hn:'',en:''},norm=w=>{for(const k in EMPTY)if(w[k]===undefined)w[k]=Array.isArray(EMPTY[k])?[]:EMPTY[k];for(const[k]of[...PH,...PH_SRK])w.ph[k]=w.ph[k]||[];return w};
