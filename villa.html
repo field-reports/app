@@ -151,6 +151,11 @@ let st;const later=()=>{clearTimeout(st);st=setTimeout(()=>W&&save(W),300)};
 let W=null,step=0,scr='home',errs=[],q='',mon='';
 const mark=()=>{try{W&&scr!=='home'?sessionStorage.setItem('cur',JSON.stringify([W.id,step,scr])):sessionStorage.removeItem('cur')}catch(e){}};
 const newId=()=>{let n;do n=String(10000+Math.floor(Math.random()*90000))+'-'+String(new Date().getFullYear()).slice(2);while(mem[n]);return n};
+/* המספר נתפס בשרת ע״י דיווח אחר: מספר חדש. ההחלפה במכשיר היא פעולה אחת (או הכול או כלום), כדי שהדיווח לא יאבד באמצע */
+const renum=async w=>{const old=w.id,id=newId();await tx('readwrite',s=>{s.put({...w,id});return s.delete(old)});w.id=id;mem[id]=w;delete mem[old]};
+/* הטכנאי כבר שלח בוואטסאפ או הוריד PDF עם המספר הישן */
+const out=()=>{if(!W||W.out===W.id)return;const f=W.out;W.out=W.id;save(W);if(f&&scr==='done')draw()};
+const renNote=w=>w.out&&w.out!==w.id?`<div class="alarm" style="margin:0 0 18px" role="alert">מספר הדיווח השתנה<div style="font-size:17px;color:var(--ink);font-weight:500;margin-top:6px">המספר ${lrm(w.out)} כבר היה תפוס, והדיווח נשמר במספר ${lrm(w.id)}. מה ששלחת קודם הוא עם המספר הישן, ולכן צריך לשלוח שוב.</div></div>`:'';
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 const blank=()=>({id:newId(),wid:uuid(),state:'open',contractor:user(),uid:uid(),date:today(),cust:'',journal:'',city:'',addr:'',hn:'',en:'',bot:'',kind:'',done:[],why:[],ph:{entry:[],cab:[],pits:[],free:[],s1:[],s2:[]},created:Date.now()});
 const go=(s,n=0)=>{scr=s;step=n;errs=[];mark();draw();scrollTo(0,0)};
@@ -232,7 +237,7 @@ const V={
   ()=>phOf(W).map(([k,n,r])=>`<div class="f${bad(k)}"><div class="slot${W.ph[k].length?' ok':''}"><b>${n}</b> <small>${r?'חובה':'לא חובה'}</small>${W.ph[k].length?`<div class="th">${W.ph[k].map((p,i)=>`<div><img src="${p.d}" alt="${n} ${i+1}" data-img="${k}:${i}"><button type="button" data-rm="${k}:${i}" aria-label="מחיקת תמונה">×</button></div>`).join('')}</div>`:''}<div class="pk"><label>צילום<input type="file" id="c-${k}" data-ph="${k}" accept="image/*" capture="environment"></label><label>מהגלריה<input type="file" id="g-${k}" data-ph="${k}" accept="image/*" multiple></label></div></div></div>`).join(''),
   ()=>{const m=missing(W);return `<div class="sm">${rows(W).map(([a,b,s,r])=>`<button type="button" data-go="${s}"><span>${a}</span><span class="${r?'r':''}">${esc(b)}</span></button>`).join('')}${phOf(W).map(([k,n,r])=>`<button type="button" data-go="2"><span>${n}</span><span class="${r&&!W.ph[k].length?'r':''}">${W.ph[k].length?(W.ph[k].length===1?'תמונה אחת':W.ph[k].length+' תמונות'):r?'חסרה':'אין'}</span></button>`).join('')}</div>${W.bot==='לא'?`<div class="alarm" role="alert">${BOT_MSG}</div>`:''}${m.length?`<p style="color:var(--red);font-weight:700">חסר: ${m.map(x=>x[1]).join(', ')}</p>`:''}`}
  ][step]()+`<div class="nx"><button class="btn" data-a="next">${step<2?'המשך':step===2?'לסיכום':'סגירת עבודה'}</button></div>${step===3?(LIVE?'<p class="mu">בסגירת העבודה נשמר המיקום שלך בדיווח. יש לסגור מכתובת ההתקנה.</p>':'')+'<button class="lnk" data-a="del">מחיקת הדיווח</button>':''}`,
- done:()=>`${back(W)?`<div class="alarm" style="margin:0 0 18px">הדיווח לא אושר<div style="font-size:18px;color:var(--ink);font-weight:500;margin:6px 0 12px">${esc(W.srv.note)}</div><button class="btn" data-a="edit">תיקון הדיווח</button></div>`:''}<h2 style="margin-bottom:4px">העבודה נסגרה</h2><p style="margin:0 0 18px">דיווח ${lrm(W.id)}<br>שעת דיווח: ${lrm(fdt(W.closed))}<br>${syTag(W)}</p>
+ done:()=>`${back(W)?`<div class="alarm" style="margin:0 0 18px">הדיווח לא אושר<div style="font-size:18px;color:var(--ink);font-weight:500;margin:6px 0 12px">${esc(W.srv.note)}</div><button class="btn" data-a="edit">תיקון הדיווח</button></div>`:''}<h2 style="margin-bottom:4px">העבודה נסגרה</h2><p style="margin:0 0 18px">דיווח ${lrm(W.id)}<br>שעת דיווח: ${lrm(fdt(W.closed))}<br>${syTag(W)}</p>${renNote(W)}
   <button class="btn" data-a="share">שליחה בוואטסאפ</button><button class="btn sec" data-a="pdf">הורדת PDF</button><button class="btn sec" data-a="copy">העתקת הודעה</button><button class="btn sec" data-a="home">סיום וחזרה למסך הבית</button>
   <div class="sec-h"><h3>פרטי הדיווח</h3><button class="lnk" data-a="edit">עריכה</button></div>
   <div class="f"><label for="journal">מספר פנייה <small>אפשר להשלים גם אחרי הסגירה</small></label><input id="journal" data-k="journal" inputmode="numeric" autocomplete="off" value="${esc(W.journal)}"></div>
@@ -279,7 +284,7 @@ const prep=()=>{const w=W,k=w.id+w.closed+w.journal+JSON.stringify(w.loc||0);if(
 const fname=w=>'report-'+w.date+'-'+w.id+'.pdf';
 const mapUrl=w=>'https://www.google.com/maps?q='+w.loc.lat.toFixed(6)+','+w.loc.lon.toFixed(6);
 const msg=w=>['*דיווח '+w.kind+'*','עיר: '+w.city.trim(),'כתובת: '+full(w),'תאריך: '+dd(w.date),w.cust?'מספר לקוח: '+w.cust:'',w.journal?'מספר פנייה: '+w.journal:'',isSrk(w)?'סיבה: '+w.why.join(', '):w.done.length?'בוצע: '+w.done.join(', '):'','נסגרה בבוט: '+w.bot,'קבלן: '+w.contractor,'מספר דיווח: '+w.id,w.loc?(locBad(w)?'*שים לב* – ':'')+'מיקום בסגירה: '+locTxt(w):'',w.loc&&w.loc.lat!=null?mapUrl(w):''].filter(Boolean).join('\n');
-const copy=async quiet=>{try{await navigator.clipboard.writeText(msg(W));quiet||toast('ההודעה הועתקה');return 1}catch(e){quiet||toast('ההעתקה לא הצליחה');return 0}};
+const copy=async quiet=>{try{await navigator.clipboard.writeText(msg(W));quiet||out();quiet||toast('ההודעה הועתקה');return 1}catch(e){quiet||toast('ההעתקה לא הצליחה');return 0}};
 let DL=null;
 if(inClaude)window.claude.use('downloads').then(d=>DL=d).catch(()=>{});
 async function dl(b,n){
@@ -291,7 +296,7 @@ function sendNow(){
   const mk=n=>[new File([pdf.b],n,{type:'application/pdf'})],can=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:f}))}catch(e){return false}};
   const f=[mk(fname(W)),mk('report.pdf')].find(can);if(!f)return manual();
   if(/Android/i.test(navigator.userAgent))copy(1);
-  navigator.share({files:f,title:'דיווח '+W.kind,text:msg(W)}).then(()=>toast('נשלח לשיתוף'),e=>{if(!e||e.name!=='AbortError')manual()})}
+  navigator.share({files:f,title:'דיווח '+W.kind,text:msg(W)}).then(()=>{out();toast('נשלח לשיתוף')},e=>{if(!e||e.name!=='AbortError')manual()})}
 
 /* ===== שליחה לאתר הניהול: לבד אחרי הסגירה, ושוב כשיש קליטה. שליחה חוזרת לא יוצרת כפילות (wid) ===== */
 let syP=null,again=0;const mine=()=>Object.values(mem).filter(w=>w.wid&&(w.uid||'')===uid());
@@ -300,11 +305,11 @@ async function run(){
   for(const w of mine().filter(w=>w.state==='closed'&&w.sent===false)){try{
     for(const[k]of phOf(w))for(const p of w.ph[k])if(!p.p){const path=uid()+'/'+w.wid+'/'+k+'-'+uuid().slice(0,8)+'.jpg',x=await sb('/storage/v1/object/villa-photos/'+path,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:await(await fetch(p.d)).blob()});if(!x.ok)throw Error('photo '+x.status);p.p=path;await save(w)}
     const snap=JSON.stringify([w.closed,w.journal,w.loc]),data={date:w.date,city:w.city.trim(),addr:w.addr.trim(),hn:w.hn.trim(),en:w.en,bot:w.bot,kind:w.kind,done:isSrk(w)?[]:w.done,why:isSrk(w)?w.why:[],cust:w.cust.trim(),loc:w.loc||null,closed:w.closed},photos=phOf(w).flatMap(([k])=>w.ph[k].map(p=>({k,p:p.p,at:p.at})));
-    let j;for(let n=0;n<4;n++){const x=await sb('/rest/v1/rpc/villa_send',{method:'POST',body:JSON.stringify({p:{id:w.id,wid:w.wid,ref:w.journal,data,photos}})});j=await x.json().catch(()=>null);if(!x.ok)throw Error('send '+x.status+' '+(j&&j.message||''));if(!j.taken)break;const old=w.id;w.id=newId();await save(w);await del(old);if(W===w)mark()}
+    let j;for(let n=0;n<4;n++){const x=await sb('/rest/v1/rpc/villa_send',{method:'POST',body:JSON.stringify({p:{id:w.id,wid:w.wid,ref:w.journal,data,photos}})});j=await x.json().catch(()=>null);if(!x.ok)throw Error('send '+x.status+' '+(j&&j.message||''));if(!j.taken)break;await renum(w);if(W===w)mark()}
     if(!j||j.taken)throw Error('id');w.srv={status:j.status,note:(w.srv||{}).note||''};if(w.state==='closed'&&snap===JSON.stringify([w.closed,w.journal,w.loc]))w.sent=true;await save(w)}catch(e){w.err=String(e.message||e).slice(0,160);console.warn('villa',w.err);if(e.message==='login')break}}
   if(mine().some(w=>w.sent)){const x=await sb('/rest/v1/villa_reports?select=id,wid,status,status_note,ref_no&order=created_at.desc&limit=1000&user_id=eq.'+uid());if(!x.ok)return;const by=new Map((await x.json()).map(v=>[v.wid,v]));
     for(const w of mine())if(w.sent&&w.state==='closed'){const v=by.get(w.wid);if(!v)continue;const n={status:v.status,note:v.status_note||''},rf=v.ref_no||'';if(JSON.stringify(n)!==JSON.stringify(w.srv)||rf!==w.journal){w.srv=n;if(!(W===w&&document.activeElement?.id==='journal'))w.journal=rf;await save(w)}}}}
-const syTag=w=>!w.wid||w.sent===undefined?'':w.sent===false?'<span class="tag">ממתין לשליחה למנהל</span>':(w.srv||{}).status==='approved'?'<span class="tag g">אושר</span>':(w.srv||{}).status==='rejected'?'<span class="tag r">לא אושר</span>':'<span class="tag">נשלח למנהל לאישור</span>';
+const syTag=w=>!w.wid||w.sent===undefined?'':w.sent===false?'<span class="tag">ממתין לשליחה למנהל</span>':(w.srv||{}).status==='approved'?'<span class="tag g">אושר</span>':(w.srv||{}).status==='rejected'?'<span class="tag r">לא אושר</span>':(w.srv||{}).status==='deleted'?'<span class="tag r">נמחק באתר ע״י המנהל</span>':'<span class="tag">נשלח למנהל לאישור</span>';
 const back=w=>w.state==='closed'&&w.sent&&(w.srv||{}).status==='rejected';
 function paintSync(){if(document.querySelector('.ov')||document.activeElement?.tagName==='INPUT')return;if(scr==='home'||scr==='done'){const y=scrollY;draw();scrollTo(0,y)}}
 addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});setInterval(()=>{if(!document.hidden)sync()},6e4);
@@ -322,7 +327,7 @@ const A={
   const m=missing(W).filter(x=>x[2]===step);if(m.length){errs=m.map(x=>x[0]);draw();toast('חסר: '+m.map(x=>x[1]).join(', '));return $('.bad').scrollIntoView({block:'center'})}
   save(W);go('form',step+1)},
  share(){if(pdf.b&&pdf.p)return sendNow();toast('מכין את הדוח…');prep().then(()=>{const o=modal('<h3>הדוח מוכן</h3><button class="btn" data-x id="rdy">שליחה בוואטסאפ</button>');o.querySelector('#rdy').onclick=sendNow},()=>toast('הכנת הדוח נכשלה'))},
- async pdf(){try{const b=pdf.b||await prep();await dl(b,fname(W))}catch(e){toast('הכנת הדוח נכשלה')}},
+ async pdf(){try{const b=pdf.b||await prep();await dl(b,fname(W));out()}catch(e){toast('הכנת הדוח נכשלה')}},
  copy(){copy()},
  edit(){W.state='open';save(W);go('form',0);toast('אחרי התיקון יש לסגור את העבודה שוב')},
  home(){$('#back').click()},
