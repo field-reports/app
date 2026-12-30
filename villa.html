@@ -109,8 +109,8 @@ async function login(email,pw){
   const H={apikey:SB_KEY,'Content-Type':'application/json'};let r,j;
   try{r=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:H,body:JSON.stringify({email,password:pw})});j=await r.json().catch(()=>({}))}catch(e){return'אין חיבור לאינטרנט. צריך קליטה כדי להיכנס'}
   if(!r.ok)return r.status===400?'שם משתמש או סיסמה שגויים':'הכניסה נכשלה. נסה שוב';
-  let p;try{const q=await fetch(SB_URL+'/rest/v1/profiles?select=contractor_name,role,full_name&id=eq.'+encodeURIComponent(j.user.id),{headers:{apikey:SB_KEY,Authorization:'Bearer '+j.access_token}});if(!q.ok)throw 0;p=(await q.json())[0]}catch(e){return'לא הצלחתי לקרוא את פרטי המשתמש. נסה שוב'}
-  if(!p||!['admin','manager','villa'].includes(p.role))return'לחשבון הזה אין הרשאה לדיווחי וילות. פנה למנהל';
+  let p;try{const q=await fetch(SB_URL+'/rest/v1/profiles?select=*&id=eq.'+encodeURIComponent(j.user.id),{headers:{apikey:SB_KEY,Authorization:'Bearer '+j.access_token}});if(!q.ok)throw 0;p=(await q.json())[0]}catch(e){return'לא הצלחתי לקרוא את פרטי המשתמש. נסה שוב'}
+  if(!p||!['admin','villa','villa_mgr','villa_admin'].includes(p.role))return'לחשבון הזה אין הרשאה לדיווחי וילות. פנה למנהל';if(p.villa_off)return'המשתמש חסום. פנה למנהל';
   const name=(p.contractor_name||p.full_name||'').trim();if(!name)return'למשתמש הזה לא הוגדר שם קבלן. פנה למנהל';
   sess({uid:j.user.id,at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email,contractor:name,full:(p.full_name||'').trim(),role:p.role});ls('villa_email',email);seen();return''}
 let rnP=null;const token=()=>rnP??=(async()=>{const c=sess();if(!c||!c.rt)return'';if(c.exp-Date.now()>60e3)return c.at;
