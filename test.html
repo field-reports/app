@@ -2820,6 +2820,45 @@ async function getGPSLocation() {
   });
 }
 
+/* ===== 31.12 מיקום בסיום עבודה (כמו בווילות): נלקח לבד בשמירה הראשונה, לא עוצר את הטכנאי ולא מוצג לו.
+   האתר רק מסמן כשהדיווח נשלח רחוק מהכתובת. נשמר ב-details.closeLoc; בעריכה חוזרת נשאר המיקום הראשון. */
+const CL_FAR = 300, CL_FAR_ST = 1500;   // מטרים: כשהמפה מכירה את מספר הבית / כשהיא מכירה רק את הרחוב
+const clWait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+const clPos = () => new Promise(r => {
+  if (!('geolocation' in navigator)) return r({ err: 'no', at: Date.now() });
+  navigator.geolocation.getCurrentPosition(
+    p => r({ lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0), at: Date.now() }),
+    e => r({ err: e.code === 1 ? 'denied' : 'no', at: Date.now() }),
+    { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 });
+});
+const clOsm = (p, q) => fetch('https://nominatim.openstreetmap.org/' + p + '?format=jsonv2&addressdetails=1&accept-language=he&' + new URLSearchParams(q)).then(x => { if (!x.ok) throw new Error('osm'); return x.json(); });
+const clTok = t => stNorm(t).split(' ').filter(x => x && !/^(רח|רחוב|דרך|דר|שד|שדרות|סמטת|סמ|כיכר|ככר)$/.test(x));
+const clRoad = a => (a && (a.road || a.pedestrian || a.footway || a.residential || a.path)) || '';
+const clSame = (a, b) => { const x = clTok(a), y = clTok(b); return x.length > 0 && y.length > 0 && (x.every(t => y.includes(t)) || y.every(t => x.includes(t))); };
+const clDist = (a, b, c, d) => { const R = Math.PI / 180, h = Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2; return 12742e3 * Math.asin(Math.sqrt(h)); };
+const clKey = o => [o.address, o.hn, o.city].map(v => String(v || '').trim()).join('|');
+// משווה לכתובת הדיווח. ברשימת הרחובות שם המשפחה בא לפעמים קודם, ולכן מנסים גם בסדר הפוך
+async function clCompare(L, o) {
+  if (!L || L.lat == null) return L;
+  const key = clKey(o); if (L.key === key) return L;
+  const city = String(o.city || '').trim(), t = clTok(o.address), no = (String(o.hn || '').match(/\d+/) || [''])[0];
+  try {
+    const back = L.near === undefined ? clOsm('reverse', { lat: L.lat, lon: L.lon, zoom: 18 }).catch(() => null) : null;
+    let hit = null;
+    if (city && t.length) for (const n of new Set([t.join(' '), [...t.slice(1), t[0]].join(' ')])) {
+      const l = (await clOsm('search', { street: (no + ' ' + n).trim(), city, countrycodes: 'il', limit: 5 })).filter(x => clSame(clRoad(x.address), o.address));
+      const num = l.find(x => no && ((String((x.address || {}).house_number || '').match(/\d+/) || [])[0] === no));
+      if (num) { hit = { ...num, ex: true }; break; }
+      hit = hit || l[0] || null;
+    }
+    if (back) { const b = await back; if (b) { const a = b.address || {}; L.near = [[clRoad(a), a.house_number].filter(Boolean).join(' '), a.city || a.town || a.village || ''].filter(Boolean).join(', '); } }
+    if (hit) { L.m = Math.round(clDist(L.lat, L.lon, +hit.lat, +hit.lon)); L.exact = !!hit.ex; L.far = L.m - Math.min(L.acc || 0, 1000) > (hit.ex ? CL_FAR : CL_FAR_ST); }
+    else { L.m = null; L.far = false; L.exact = false; }
+    L.key = key;
+  } catch (e) {}   // בלי קליטה או כשהמפה לא ענתה – נשלח בלי השוואה, והאתר מציג שהמיקום לא הושווה
+  return L;
+}
+
 // לפני העלאה: מוודאים שהתמונה היא באמת JPG (תמונת HEIC מאייפון מוצגת ריקה במחשב Windows).
 // בודקים את תחילת הקובץ (FF D8 = JPG); אם זה לא JPG – ממירים ל-JPG דרך ציור מחדש. אם ההמרה נכשלה – מעלים כמו שהיה.
 async function ensureJpegBlob(blob) {
@@ -3035,10 +3074,15 @@ async function _saveWorkRecord(out, ph) {
   const unchanged = !!(prev && prev.sig === sig && prev.sent);   // כבר נשלח ולא השתנה – לא שולחים שוב
   let sent = unchanged;
   const pchk = photoCheck(ph), dupk = dupKeys();
+  // 31.12 מיקום בסיום: רק בשמירה הראשונה. ההשוואה לכתובת רצה במקביל להעלאת התמונות
+  const clRaw = prev ? Promise.resolve(prev.closeLoc ? { ...prev.closeLoc } : null) : clWait(clPos(), 10000).then(x => x || { err: 'no', at: Date.now() });
+  const clAddr = { city: S.city, address: S.address, hn: S.hn };
+  const clDone = unchanged ? clRaw : clRaw.then(L => clWait(clCompare(L, clAddr), 9000).then(() => L ? { ...L } : null));
   let gps = unchanged ? (prev.gps || null) : pchk.gps;   // עדיפות: מיקום מצילום באפליקציה, אחר כך מיקום מתוך התמונה
-  if (!gps && !unchanged) { const g = await getGPSLocation(); gps = g ? Object.assign(g, { source: 'save' }) : null; }   // אחרת – מיקום ברגע השמירה (לא מאומת)
+  if (!gps && !unchanged) { const c = prev ? null : await clRaw; const g = c ? (c.lat != null ? { latitude: c.lat, longitude: c.lon, accuracy: c.acc } : null) : await getGPSLocation(); gps = g ? Object.assign(g, { source: 'save' }) : null; }   // אחרת – מיקום ברגע השמירה (לא מאומת)
   LAST_GPS = gps;
   delete pchk.gps;
+  let closeLoc = null;
 
   if (!unchanged) try {
     const SUPABASE_BASE_URL = 'https://oisozmbfaebtqicleufm.supabase.co';
@@ -3046,6 +3090,7 @@ async function _saveWorkRecord(out, ph) {
     const SUPABASE_ANON_KEY = 'sb_publishable_8F8GsbT_3oCguIchXRwe0A_zATL1KWA';
 
     let uploadedPhotos = await uploadReportPhotos(id, ph, SUPABASE_BASE_URL, SUPABASE_ANON_KEY);
+    closeLoc = await clDone;
 
     const dynamicDetails = {};
     Object.keys(S).forEach(k => {
@@ -3070,7 +3115,7 @@ async function _saveWorkRecord(out, ph) {
       body: JSON.stringify(body)
     });
 
-    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(wid ? { wid } : {}), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
+    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, ...(closeLoc ? { closeLoc } : {}), pchk, dupk, qa: qaFlags(), raw: rawOf(S), ...(wid ? { wid } : {}), ...(S.dept ? { dept: S.dept } : {}) } });   // dept – 14.12 מחלקת תחזוקת HOT
 
     let supResponse, incomplete = false, already = false, oldId = null;
     for (let k = 0; ; k++) {
@@ -3126,9 +3171,10 @@ async function _saveWorkRecord(out, ph) {
     console.info('השליחה לא הושלמה:', apiError); sendFail(id, isNetErr(apiError) ? 'net' : 'app', 0, isNetErr(apiError) ? '' : apiError && apiError.message, false);
   }
 
+  if (!closeLoc) closeLoc = await clDone;
   const record = {
     id, createdAt, updatedAt: nowStr, ts: Date.now(),
-    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent, src: WK_SRC, ...(wid ? { wid } : {}),
+    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, ...(closeLoc ? { closeLoc } : {}), pchk, dupk, sig, sent, src: WK_SRC, ...(wid ? { wid } : {}),
     meta: {
       contractor: S.contractor || '', date: S.date || '',
       project: S.project || 'עבודה ללא שם', city: S.city || '',
@@ -3191,9 +3237,10 @@ async function sendPendingWorks(manual) {
         const u0 = upGet(w.id);
         if (up.length < photoCount && u0.posted != null && up.length <= u0.posted) { failPhotos(w.id, up.length, photoCount, true); continue; }   // אין תמונות חדשות – לא דורסים את מה שכבר באתר
         const d = w.data;
+        if (w.closeLoc) await clWait(clCompare(w.closeLoc, d), 9000);   // 31.12 נסגר בלי קליטה – ההשוואה לכתובת לפני השליחה
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
-        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d), ...(w.wid ? { wid: w.wid } : {}), ...(d.dept ? { dept: d.dept } : {}) } });
+        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, ...(w.closeLoc ? { closeLoc: { ...w.closeLoc } } : {}), pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d), ...(w.wid ? { wid: w.wid } : {}), ...(d.dept ? { dept: d.dept } : {}) } });
         const post = body => sbFetch(BASE + '/rest/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) });
         let r = await post(full);
         if (r.status === 409) {   // כבר קיימת שורה (שליחה חלקית קודמת) – מעדכנים אותה
