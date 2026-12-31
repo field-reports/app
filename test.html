@@ -1198,7 +1198,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.31-1';
+const APP_VER = '2026.12.31-2';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -2860,8 +2860,14 @@ async function clCompare(L, o) {
   return L;
 }
 
-// 31.12 נשלח רחוק ואין מיקום מתמונה: הנ.צ של הדיווח הוא של הכתובת שבפק"ע, ולא של המקום שממנו נשלח (הבית). מקום השליחה נשאר ב-closeLoc
-const clGps = (g, L) => L && L.far && L.alat != null && (!g || g.source === 'save' || g.source === 'address') ? { latitude: L.alat, longitude: L.alon, accuracy: null, source: 'address' } : g;
+/* 31.12 הנ.צ של הדיווח הוא תמיד של העבודה, לא של המקום שממנו נשלח או צולם (הבית). מקום השליחה נשאר ב-closeLoc.
+   תמונה שצולמה ליד הכתובת – הנ.צ שלה. אחרת: נשלח ליד הכתובת – הנ.צ של הטלפון; נשלח רחוק – הנ.צ של הכתובת שבפק"ע */
+const clGps = (g, L) => {
+  if (!L || L.lat == null || L.alat == null) return g;
+  const ph = g && (g.source === 'camera' || g.source === 'exif');
+  if (ph && clDist(+g.latitude, +g.longitude, L.alat, L.alon) - Math.min(g.accuracy || 0, 1000) <= (L.exact ? CL_FAR : CL_FAR_ST)) return g;
+  return L.far ? { latitude: L.alat, longitude: L.alon, accuracy: null, source: 'address' } : { latitude: L.lat, longitude: L.lon, accuracy: L.acc || null, source: 'save' };
+};
 
 // לפני העלאה: מוודאים שהתמונה היא באמת JPG (תמונת HEIC מאייפון מוצגת ריקה במחשב Windows).
 // בודקים את תחילת הקובץ (FF D8 = JPG); אם זה לא JPG – ממירים ל-JPG דרך ציור מחדש. אם ההמרה נכשלה – מעלים כמו שהיה.
