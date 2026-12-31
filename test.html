@@ -1200,7 +1200,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2027.01.01-1';
+const APP_VER = '2027.01.01-2';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -3866,13 +3866,17 @@ async function checkMsgs() {
     if (tok === SB_KEY) return;
     const sub = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub;
     const H = { apikey: SB_KEY, Authorization: 'Bearer ' + tok };
-    const ra = await fetch(SB_URL + '/rest/v1/announcements?select=*&order=created_at.asc&limit=30', { headers: H });
+    // 1.1.27 רק הודעות שלי, החדשות ביותר (קודם נבדקו 30 הישנות ביותר, ומי שצבר יותר לא קיבל הודעות חדשות). עד שבועיים אחורה
+    const ra = await fetch(SB_URL + '/rest/v1/announcements?select=*&or=(audience.neq.user,target_user.eq.' + sub + ')&created_at=gte.' + new Date(Date.now() - 14 * 864e5).toISOString() + '&order=created_at.desc&limit=30', { headers: H });
     if (!ra.ok) return;
-    const anns = (await ra.json()).filter(x => x.audience !== 'user' || x.target_user === sub);   // 17.12: הודעה אישית קופצת רק למי שהיא נשלחה אליו   // כולל הודעות שהמשתמש עצמו שלח (לבדיקה)
+    const anns = (await ra.json()).reverse().filter(x => x.audience !== 'user' || x.target_user === sub);   // 17.12: הודעה אישית קופצת רק למי שהיא נשלחה אליו   // כולל הודעות שהמשתמש עצמו שלח (לבדיקה)
     if (!anns.length) return;
     const rr = await fetch(SB_URL + '/rest/v1/announcement_reads?select=announcement_id&user_id=eq.' + encodeURIComponent(sub), { headers: H });
     const done = new Set(rr.ok ? (await rr.json()).map(x => x.announcement_id) : []);
     const loc = jget('msg_read', []);
+    // 1.1.27 נלחץ "קראתי" אבל הרישום לא הגיע לשרת (למשל בלי קליטה) – שולחים שוב, כדי שהמנהל יראה
+    const lost = rr.ok ? anns.filter(x => !done.has(x.id) && loc.indexOf(x.id) >= 0) : [];
+    if (lost.length) await fetch(SB_URL + '/rest/v1/announcement_reads', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify(lost.map(x => ({ announcement_id: x.id }))) }).catch(() => {});
     // 21.12: כמה הודעות שלא נקראו (למשל כמה שיבוצים/סידורים) – קופצות יחד בחלון אחד, ו"קראתי" אחד מסמן את כולן
     const unread = anns.filter(x => !done.has(x.id) && loc.indexOf(x.id) < 0);
     if (!unread.length) return;
