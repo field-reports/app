@@ -2852,12 +2852,16 @@ async function clCompare(L, o) {
       hit = hit || l[0] || null;
     }
     if (back) { const b = await back; if (b) { const a = b.address || {}; L.near = [[clRoad(a), a.house_number].filter(Boolean).join(' '), a.city || a.town || a.village || ''].filter(Boolean).join(', '); } }
-    if (hit) { L.m = Math.round(clDist(L.lat, L.lon, +hit.lat, +hit.lon)); L.exact = !!hit.ex; L.far = L.m - Math.min(L.acc || 0, 1000) > (hit.ex ? CL_FAR : CL_FAR_ST); }
+    delete L.alat; delete L.alon;
+    if (hit) { L.alat = +(+hit.lat).toFixed(6); L.alon = +(+hit.lon).toFixed(6); L.m = Math.round(clDist(L.lat, L.lon, +hit.lat, +hit.lon)); L.exact = !!hit.ex; L.far = L.m - Math.min(L.acc || 0, 1000) > (hit.ex ? CL_FAR : CL_FAR_ST); }
     else { L.m = null; L.far = false; L.exact = false; }
     L.key = key;
   } catch (e) {}   // בלי קליטה או כשהמפה לא ענתה – נשלח בלי השוואה, והאתר מציג שהמיקום לא הושווה
   return L;
 }
+
+// 31.12 נשלח רחוק ואין מיקום מתמונה: הנ.צ של הדיווח הוא של הכתובת שבפק"ע, ולא של המקום שממנו נשלח (הבית). מקום השליחה נשאר ב-closeLoc
+const clGps = (g, L) => L && L.far && L.alat != null && (!g || g.source === 'save' || g.source === 'address') ? { latitude: L.alat, longitude: L.alon, accuracy: null, source: 'address' } : g;
 
 // לפני העלאה: מוודאים שהתמונה היא באמת JPG (תמונת HEIC מאייפון מוצגת ריקה במחשב Windows).
 // בודקים את תחילת הקובץ (FF D8 = JPG); אם זה לא JPG – ממירים ל-JPG דרך ציור מחדש. אם ההמרה נכשלה – מעלים כמו שהיה.
@@ -3079,7 +3083,7 @@ async function _saveWorkRecord(out, ph) {
   const clAddr = { city: S.city, address: S.address, hn: S.hn };
   const clDone = unchanged ? clRaw : clRaw.then(L => clWait(clCompare(L, clAddr), 9000).then(() => L ? { ...L } : null));
   let gps = unchanged ? (prev.gps || null) : pchk.gps;   // עדיפות: מיקום מצילום באפליקציה, אחר כך מיקום מתוך התמונה
-  if (!gps && !unchanged) { const c = prev ? null : await clRaw; const g = c ? (c.lat != null ? { latitude: c.lat, longitude: c.lon, accuracy: c.acc } : null) : await getGPSLocation(); gps = g ? Object.assign(g, { source: 'save' }) : null; }   // אחרת – מיקום ברגע השמירה (לא מאומת)
+  if (!gps && !unchanged) { const c0 = await clRaw, c = prev && !(c0 && c0.lat != null) ? null : c0; const g = c ? (c.lat != null ? { latitude: c.lat, longitude: c.lon, accuracy: c.acc } : null) : await getGPSLocation(); gps = g ? Object.assign(g, { source: 'save' }) : null; }   // אחרת – מיקום ברגע השמירה (לא מאומת)
   LAST_GPS = gps;
   delete pchk.gps;
   let closeLoc = null;
@@ -3090,7 +3094,7 @@ async function _saveWorkRecord(out, ph) {
     const SUPABASE_ANON_KEY = 'sb_publishable_8F8GsbT_3oCguIchXRwe0A_zATL1KWA';
 
     let uploadedPhotos = await uploadReportPhotos(id, ph, SUPABASE_BASE_URL, SUPABASE_ANON_KEY);
-    closeLoc = await clDone;
+    closeLoc = await clDone; gps = LAST_GPS = clGps(gps, closeLoc);
 
     const dynamicDetails = {};
     Object.keys(S).forEach(k => {
@@ -3172,6 +3176,7 @@ async function _saveWorkRecord(out, ph) {
   }
 
   if (!closeLoc) closeLoc = await clDone;
+  if (!unchanged) gps = LAST_GPS = clGps(gps, closeLoc);
   const record = {
     id, createdAt, updatedAt: nowStr, ts: Date.now(),
     data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, ...(closeLoc ? { closeLoc } : {}), pchk, dupk, sig, sent, src: WK_SRC, ...(wid ? { wid } : {}),
@@ -3237,7 +3242,7 @@ async function sendPendingWorks(manual) {
         const u0 = upGet(w.id);
         if (up.length < photoCount && u0.posted != null && up.length <= u0.posted) { failPhotos(w.id, up.length, photoCount, true); continue; }   // אין תמונות חדשות – לא דורסים את מה שכבר באתר
         const d = w.data;
-        if (w.closeLoc) await clWait(clCompare(w.closeLoc, d), 9000);   // 31.12 נסגר בלי קליטה – ההשוואה לכתובת לפני השליחה
+        if (w.closeLoc) { await clWait(clCompare(w.closeLoc, d), 9000); w.gps = clGps(w.gps, w.closeLoc); }   // 31.12 נסגר בלי קליטה – ההשוואה לכתובת לפני השליחה
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
         const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, ...(w.closeLoc ? { closeLoc: { ...w.closeLoc } } : {}), pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d), ...(w.wid ? { wid: w.wid } : {}), ...(d.dept ? { dept: d.dept } : {}) } });
