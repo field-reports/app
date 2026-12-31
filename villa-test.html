@@ -99,7 +99,7 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
 /* ===== כניסה: בגרסה שבכתובת הקבועה – שם משתמש וסיסמה מאותה מערכת משתמשים של האופטיקה.
    בקישור הניסיון של Claude אין גישה לשרת, ולכן שם הקבלן נקבע פעם אחת וננעל. ===== */
-const inClaude=!!(window.claude&&window.claude.use),LIVE=!inClaude,DEMO=LIVE&&/[?&]demo\b/.test(location.search);   // ?demo – הצגה בלי כניסה, להסיר לפני עבודה אמיתית
+const inClaude=!!(window.claude&&window.claude.use),LIVE=!inClaude,DEMO=false;
 const SB_URL='https://oisozmbfaebtqicleufm.supabase.co',SB_KEY='sb_publishable_8F8GsbT_3oCguIchXRwe0A_zATL1KWA',IDLE=30*60e3;
 const sess=v=>{if(v===undefined){try{return JSON.parse(ls('villa_auth')||'null')}catch(e){return null}}ls('villa_auth',v?JSON.stringify(v):null)};
 const user=()=>DEMO?'הדגמה':LIVE?(sess()||{}).contractor||'':ls('villa_user')||'';
