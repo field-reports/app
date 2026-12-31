@@ -1200,7 +1200,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2027.01.01-2';
+const APP_VER = '2027.01.01-3';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -1701,7 +1701,7 @@ const dashOk = x => !x.digits && (!!x.dash || (R().numDash && x.t === 'num' && !
 const PT_KEY = 'fa_partners', ptN = v => String(v || '').trim();
 const ptList = () => { try { const j = JSON.parse(localStorage.getItem(PT_KEY) || 'null'); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
 const ptNames = me => [...new Set(ptList().map(x => ptN(x.n)).filter(n => n && n !== ptN(me)))].sort((a, b) => a.localeCompare(b, 'he'));
-const PARTNER = { k: 'partner', t: 'choice', l: 'שותף', opt: 1, sel: true, selPh: 'בלי שותף', show: () => !S.dept && (!!S.partner || ptNames(S.contractor).length > 0),
+const PARTNER = { k: 'partner', t: 'choice', l: 'עבודה עם טכנאי נוסף', opt: 1, sel: true, selPh: 'בלי טכנאי נוסף', show: () => !S.dept && (!!S.partner || ptNames(S.contractor).length > 0),
   get o() { const a = ptNames(S.contractor); return S.partner && !a.includes(S.partner) ? [S.partner, ...a] : a; } };
 const ptOf = d => { const n = ptN(d && d.partner); if (!n || (d && d.dept) || n === ptN(d.contractor)) return {}; const u = ptList().find(x => ptN(x.n) === n); return { partner: { n, id: (u && u.id) || null } }; };
 const stepsRaw = () => {
@@ -2556,7 +2556,7 @@ window.I18N_RU = {
   'פתיחת ארונית': 'Вскрытие шкафа', 'פתיחת קלוז׳רים': 'Вскрытие муфт', 'תמונות הפעלה': 'Фото активации',
   'תמונות וקבצים': 'Фото и файлы', 'תמונות – פתיחת קלוז׳רים': 'Фото – вскрытие муфт', 'תמונות – ': 'Фото – ',
   // פרטים ראשוניים
-  'שותף': 'Напарник', 'בלי שותף': 'Без напарника', '👥 דיווח של': '👥 Отчёт от', 'אתה השותף בעבודה הזו. הדיווח מוצג לצפייה בלבד, ורק מי ששלח אותו יכול לתקן.': 'Вы напарник в этой работе. Отчёт только для просмотра, исправить может только отправивший.', 'פרטי עבודה': 'Детали работы',
+  'עבודה עם טכנאי נוסף': 'Работа с напарником', 'בלי טכנאי נוסף': 'Без напарника', '👥 דיווח של': '👥 Отчёт от', 'אתה הטכנאי הנוסף בעבודה הזו. הדיווח מוצג לצפייה בלבד, ורק מי ששלח אותו יכול לתקן.': 'Вы напарник в этой работе. Отчёт только для просмотра, исправить может только отправивший.', 'פרטי עבודה': 'Детали работы',
   'קבלן מבצע': 'Подрядчик', 'תאריך ביצוע': 'Дата выполнения', 'שם פרויקט/מפה': 'Проект / карта', 'מתחם': 'Комплекс', "מס' טיקט": '№ тикета', "מס' הזמנה בזק": '№ заказа Безек', 'סוג סגירת התקלה': 'Тип закрытия неисправности', 'פתרון': 'Решение',
   'עיר': 'Город', 'כתובת': 'Адрес', 'מספר בית': 'Номер дома', 'למשל 10 או 10א': 'например 10 или 10א', 'חברה': 'Компания',
   // סוגי עבודה
@@ -3567,7 +3567,7 @@ function backupRow() {
 function sharedWorkDetail(w) {
   return [
     h('div', { cls: 'step-header' }, h('h2', {}, (w.meta && w.meta.project) || 'פרטי עבודה'), h('div', { cls: 'step-sub' }, 'מזהה ' + w.id)),
-    h('div', { cls: 'card pt-card' }, h('div', { cls: 'lb', style: 'justify-content:flex-start;gap:6px' }, h('span', {}, '👥 דיווח של'), h('span', {}, w.by)), h('div', {}, 'אתה השותף בעבודה הזו. הדיווח מוצג לצפייה בלבד, ורק מי ששלח אותו יכול לתקן.')),
+    h('div', { cls: 'card pt-card' }, h('div', { cls: 'lb', style: 'justify-content:flex-start;gap:6px' }, h('span', {}, '👥 דיווח של'), h('span', {}, w.by)), h('div', {}, 'אתה הטכנאי הנוסף בעבודה הזו. הדיווח מוצג לצפייה בלבד, ורק מי ששלח אותו יכול לתקן.')),
     w.st ? h('div', { cls: 'card' }, h('div', { cls: 'lb' }, w.st === 'approved' ? '✓ אושר על ידי המנהל' : '✕ לא אושר – יש לתקן'), w.note ? h('div', {}, w.note) : null) : null,
     h('div', { cls: 'card' }, (w.lines || []).filter(l => !PHCNT(l)).map(([a, b]) => h('div', { cls: 'ln' }, h('span', {}, a), h('span', {}, String(Array.isArray(b) ? b.join(', ') : b)))))
   ];
@@ -4912,10 +4912,10 @@ html.dark #fix-box,.dark #fix-box{background:#3b0a17;border-color:#881337;color:
   }
 
   async function makeXlsx(rows, a, b) {
-    const skip = new Set(['קבלן', 'קבלן מבצע', 'תאריך', 'תאריך ביצוע', 'חברה', 'שם פרויקט/מפה', 'מתחם', 'עיר', 'כתובת', 'שותף']);
+    const skip = new Set(['קבלן', 'קבלן מבצע', 'תאריך', 'תאריך ביצוע', 'חברה', 'שם פרויקט/מפה', 'מתחם', 'עיר', 'כתובת', 'שותף', 'עבודה עם טכנאי נוסף']);
     const cols = [];
     rows.forEach(r => r.lines.forEach(l => { const k = String(l[0] || '').trim(); if (k && !skip.has(k) && !cols.includes(k)) cols.push(k); }));
-    const head = ['מזהה', 'תאריך', 'חברה', 'פרויקט / מפה', 'עיר', 'כתובת', 'סטטוס', 'הערת מנהל', 'שותף (חצי-חצי)', ...cols];
+    const head = ['מזהה', 'תאריך', 'חברה', 'פרויקט / מפה', 'עיר', 'כתובת', 'סטטוס', 'הערת מנהל', 'טכנאי נוסף (חצי-חצי)', ...cols];
     const aoa = [head, ...rows.map(r => {
       const m = new Map(); r.lines.forEach(l => { const k = String(l[0] || '').trim(); if (k) m.set(k, m.has(k) ? m.get(k) + ' | ' + l[1] : String(l[1] ?? '')); });
       return [r.id, r.date, r.co || '', r.project || '', r.city || '', r.address || '', r.st, r.note, r.pt || '', ...cols.map(c => m.get(c) || '')];
