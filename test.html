@@ -383,6 +383,11 @@ button, input, textarea, select {
 .field-group:last-child {
   margin-bottom: 2px;
 }
+/* שני שדות באותה שורה: הכותרות יכולות להתארך, והתיבות נשארות באותו קו */
+.fld2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; margin-bottom: 20px; }
+.fld2:last-child { margin-bottom: 2px; }
+.fld2 > .field-group { margin-bottom: 0; min-width: 0; }
+.fld2 input { min-width: 0; width: 100%; }
 
 .lb {
   display: flex;
@@ -1200,7 +1205,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2027.01.01-3';
+const APP_VER = '2027.01.01-4';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -1591,8 +1596,13 @@ const isPPC = () => S.cl === 'פנימי' && S.it === 'PPC';
 // 30.12: בחזית הכמות היא של כל הבניין (בעורף לא נשאלת), ולכן הכותרת שונה. באתר הניהול הכמות נקראת מ-details.raw.units ולא מהכותרת
 const unitsLbl = o => { o = o || S; return o.cl !== 'חיצוני' ? 'כמות יח״ד' : o.ext === 'חזית' ? 'כמות יחידות דיור בבניין' : 'כמות יח״ד שהארונית משחררת'; };
 const unitsLoc = () => (S.cl === 'פנימי' && S.it === 'LSB') || (S.cl === 'חיצוני' && !!S.ext && S.ext !== 'עורף');
-const unitsActOn = () => S.co === 'IBC' && S.wk !== WK_ACT && S.act === 'כולל הפעלה' && unitsLoc();
-const unitsOn = () => isPPC() || (S.co === 'IBC' && S.wk === WK_ACT && unitsLoc()) || (S.co === 'HOT' && ((S.cl === 'פנימי' && S.it === 'LSB') || (S.cl === 'חיצוני' && !!S.ext && S.ext !== 'עורף')));
+// 1.1.27: בהתקנת ארונית היח״ד נשאלות בשלב "הפעלה" (אחרי הבחירה כולל / לא כולל), כדי שעוצמת האור תהיה לידן באותה שורה
+const unitsActOn = () => S.wk !== WK_ACT && !!S.act && (isPPC() || (S.co === 'HOT' && unitsLoc()) || (S.co === 'IBC' && S.act === 'כולל הפעלה' && unitsLoc()));
+// עוצמת אור מצב״ד: רק בהפעלות, וליד כל שדה יח״ד. ספרות, נקודה עשרונית ומינוס בלבד. נשמר ב-details.raw.light
+const LIGHT_LBL = 'עוצמת אור מצב״ד';
+const lightFix = v => { v = String(v || '').replace(/[−–—־]/g, '-').replace(/,/g, '.').replace(/[^\d.-]/g, ''); v = (v[0] === '-' ? '-' : '') + v.replace(/-/g, ''); const k = v.indexOf('.'); return k < 0 ? v : v.slice(0, k + 1) + v.slice(k + 1).replace(/\./g, ''); };
+const LIGHT = show => f('light', 'num', LIGHT_LBL, { dec: 1, pair: 1, grp: 'both', ph: '-19.5', show, chk: v => /^-?\d+(\.\d+)?$/.test(v) ? '' : 'נא להזין מספר תקין, למשל \u200e-19.5: ' + LIGHT_LBL });
+const unitsOn = () => S.wk === WK_ACT && (isPPC() || (['HOT', 'IBC'].includes(S.co) && unitsLoc()));
 const PPC_BLD = { ...f('ph:ppc:bld', 'photo', 'צילום בניין', { show: isPPC }), grp: 'both' };
 // 10.12 HOT הקמות ארונית: בחירה בין התקנת ארונית (כל מה שהיה) לפתיחת ארונית (מספר, סיבה ו-3 תמונות חובה + תמונה חופשית)
 const CAB_MODES = ['התקנת ארונית', 'פתיחת ארונית'];
@@ -1604,9 +1614,9 @@ const CAB = () => cabModeOk() && S.cabMode !== 'התקנת ארונית' ? [
   ...(S.cabMode === 'פתיחת ארונית' ? [{ title: 'תמונות – פתיחת ארונית', extraLbl: 'תמונה חופשית (לא חובה)', fields: PHG('cop', CAB_OPEN_PH) }, NOTES] : [])
 ] : CAB_INST();
 const CAB_INST = () => [
-  { title: 'פרטי ארונית', fields: [...(cabModeOk() ? [CAB_MODE] : []), cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', unitsLbl, { digits: 1, grp: 'both', show: unitsOn }), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
+  { title: 'פרטי ארונית', fields: [...(cabModeOk() ? [CAB_MODE] : []), cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', unitsLbl, { digits: 1, pair: 1, grp: 'both', show: unitsOn }), LIGHT(unitsOn), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
   { title: 'היתוכים ומפצלים', fields: [f('fus', 'num', 'מספר היתוכים'), f('ns', 'count', 'כמות מפצלים'), f('spl', 'rows', 'מפצל', { n: 'ns', cols: [f('t', 'choice', 'סוג מפצל', { o: [...SP, 'Pigtail'] })] })] },
-  { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' }), f('units', 'num', unitsLbl, { digits: 1, grp: 'both', show: unitsActOn })] },
+  { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' }), f('units', 'num', unitsLbl, { digits: 1, pair: 1, grp: 'both', show: unitsActOn }), LIGHT(() => unitsActOn() && S.act === 'כולל הפעלה')] },
   { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה'), PPC_BLD] },
   NOTES
 ];
@@ -1695,7 +1705,7 @@ const normalizeS = () => {
 
 const CT_INST = ['התקנת קלוז׳ר קטן', 'התקנת קלוז׳ר בינוני', 'התקנת קלוז׳ר גדול'];
 const CT_LEGACY = { 'קטן': CT_INST[0], 'בינוני': CT_INST[1], 'גדול': CT_INST[2] };   // ערכים ישנים משמורות/טיוטות
-const dashOk = x => !x.digits && (!!x.dash || (R().numDash && x.t === 'num' && !x.alpha));   // digits = ספרות בלבד
+const dashOk = x => !x.digits && !x.dec && (!!x.dash || (R().numDash && x.t === 'num' && !x.alpha));   // digits = ספרות בלבד
 /* 31.12 שותף לעבודה (לא חובה): הפק״ע מתחלקת חצי-חצי באתר, והדיווח מופיע לשותף לצפייה בלבד.
    רשימת הטכנאים מגיעה מהשרת ונשמרת בטלפון, כדי שהשדה יעבוד גם בלי קליטה. אין רשימה – אין שדה */
 const PT_KEY = 'fa_partners', ptN = v => String(v || '').trim();
@@ -2210,7 +2220,7 @@ function fld(x, o) {
       type: x.t === 'date' ? 'date' : 'text',
       placeholder: x.ph || '',
       ...(x.t === 'city' || x.t === 'addr' ? { autocomplete: 'off' } : {}),
-      ...(x.t === 'num' ? (x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet || x.lets ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
+      ...(x.t === 'num' ? (x.dec ? { inputmode: 'text', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet || x.lets ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
     });
     ip.value = o[x.k] || '';
     if (x.maxLen) ip.maxLength = x.maxLen;   // 16.12 (תחזוקת HOT – פתרון חופשי עד 50 תווים)
@@ -2231,7 +2241,8 @@ function fld(x, o) {
       if (mtPj() && ip.value !== mtFix(ip.value)) { const p0 = ip.selectionStart, fx = mtFix(ip.value), lost = ip.value.length - fx.length; ip.value = fx; try { const c = Math.max(0, (p0 || 0) - lost); ip.setSelectionRange(c, c); } catch (e) {} }
       if (pjUp() && /[a-z]/.test(ip.value)) { const p0 = ip.selectionStart, p1 = ip.selectionEnd; ip.value = ip.value.toUpperCase(); try { ip.setSelectionRange(p0, p1); } catch (e) {} }
       // אותיות מותרות (למשל מספר כבל ב-HOT: I N P) – גם ממקלדת עברית (ן=I, מ=N, פ=P), תמיד באות גדולה
-      if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
+      if (x.dec) { const fx = lightFix(ip.value); if (fx !== ip.value) { const p0 = ip.selectionStart, n = ip.value.length - fx.length; ip.value = fx; try { const c = Math.max(0, (p0 || 0) - n); ip.setSelectionRange(c, c); } catch (e) {} } }
+      else if (x.t === 'num' && x.lets && !x.alpha) { const L = x.lets, he = { 'ן': 'I', 'מ': 'N', 'פ': 'P' }; ip.value = ip.value.toUpperCase().replace(/[ןמפ]/g, c => he[c]).replace(new RegExp('[^\\d' + L + (dashOk(x) ? '\\-' : '') + ']', 'g'), ''); }
       else if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP.-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
       if (x.maxLen && ip.value.length > x.maxLen) ip.value = ip.value.slice(0, x.maxLen);
       o[x.k] = ip.value;
@@ -2278,6 +2289,8 @@ function fld(x, o) {
   return h('div', { cls: 'field-group' + (miss ? ' miss' : '') }, L, b);
 }
 
+// שני שדות צמודים עם pair מוצגים זה לצד זה
+function pairUp(a) { const o = []; for (let k = 0; k < a.length; k++) { if (a[k].pair && a[k + 1] && a[k + 1].pair) { o.push(h('div', { cls: 'fld2' }, fld(a[k], S), fld(a[k + 1], S))); k++; } else o.push(fld(a[k], S)); } return o; }
 function lines(stateObj = S) {
   const out = [], ph = [], raw = { v: 2 };   // raw = מה שנבחר בשדות הגלויים בלבד (בלי תמונות) – נשלח לאתר לחישוב החיוב
   const origS = { ...S };
@@ -2305,7 +2318,7 @@ function lines(stateObj = S) {
       if (x.t === 'rows') (v || []).slice(0, stateObj[x.n] || 0).forEach((r, j) => out.push([x.l + ' ' + (j + 1), x.cols.filter(c => vis(c, r) && r[c.k]).map(c => lab(c, r) + ': ' + r[c.k]).join(' · '), g]));
       else if (x.t === 'photo') { if (v && v.length) { out.push([lab(x, o), v.length + ' תמונות', g]); ph.push([lab(x, o), v, g]); } }
       else if (x.t === 'multi') { if (v && v.length) out.push([lab(x, o), v.join(', '), g]); }
-      else if (v) out.push([lab(x, o), v, g]);
+      else if (v) out.push([lab(x, o), x.dec ? '\u200e' + v + ' dBm' : v, g]);
     }
   })(activeSteps.flatMap(s => s.fields), stateObj);
   return { out, ph, raw };
@@ -2578,7 +2591,7 @@ window.I18N_RU = {
   // ארונית
   'מספר ארונית': 'Номер шкафа', 'מיקום ארונית': 'Расположение шкафа', 'חיצוני': 'Наружный', 'פנימי': 'Внутренний',
   'מיקום חיצוני': 'Наружное расположение', 'חזית': 'Фасад', 'עורף': 'Тыл здания', 'סוג מיקום': 'Тип места',
-  'כמות יח״ד': 'Кол-во квартир', 'כמות יח״ד שהארונית משחררת': 'Кол-во квартир от шкафа', 'כמות יחידות דיור בבניין': 'Кол-во квартир в доме', 'קומה': 'Этаж', 'קומה של ארון ראשי': 'Этаж главного шкафа',
+  'כמות יח״ד': 'Кол-во квартир', 'כמות יח״ד שהארונית משחררת': 'Кол-во квартир от шкафа', 'כמות יחידות דיור בבניין': 'Кол-во квартир в доме', 'עוצמת אור מצב״ד': 'Сигнал с ONT (dBm)', 'קומה': 'Этаж', 'קומה של ארון ראשי': 'Этаж главного шкафа',
   'מספר היתוכים': 'Кол-во сварок', 'כמות מפצלים': 'Кол-во сплиттеров', 'מפצל': 'Сплиттер', 'סוג מפצל': 'Тип сплиттера',
   'כולל הפעלה': 'С активацией', 'לא כולל הפעלה': 'Без активации', 'כולל': 'Включая', 'לא כולל': 'Не включая',
   // פנל
@@ -4019,7 +4032,7 @@ const draw = (preserveFocus = false) => {
       h('div', { cls: 'step-header' }, h('h2', {}, s.title)),
       errs.length ? h('div', { cls: 'err' }, errs.map(e => h('div', {}, '• ' + e))) : null,
       progCard(s),
-      h('div', { cls: 'card' }, s.fields.filter(x => vis(x, S) && !x.hid).map(x => fld(x, S))),
+      h('div', { cls: 'card' }, pairUp(s.fields.filter(x => vis(x, S) && !x.hid))),
       h('div', { cls: 'actions-stack sticky-next' },
         h('button', {
           cls: 'btn',
