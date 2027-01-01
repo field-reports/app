@@ -1205,7 +1205,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2027.01.01-4';
+const APP_VER = '2027.01.01-5';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -1598,7 +1598,7 @@ const unitsLbl = o => { o = o || S; return o.cl !== 'חיצוני' ? 'כמות �
 const unitsLoc = () => (S.cl === 'פנימי' && S.it === 'LSB') || (S.cl === 'חיצוני' && !!S.ext && S.ext !== 'עורף');
 // 1.1.27: בהתקנת ארונית היח״ד נשאלות בשלב "הפעלה" (אחרי הבחירה כולל / לא כולל), כדי שעוצמת האור תהיה לידן באותה שורה
 const unitsActOn = () => S.wk !== WK_ACT && !!S.act && (isPPC() || (S.co === 'HOT' && unitsLoc()) || (S.co === 'IBC' && S.act === 'כולל הפעלה' && unitsLoc()));
-// עוצמת אור מצב״ד: רק בהפעלות, וליד כל שדה יח״ד. ספרות, נקודה עשרונית ומינוס בלבד. נשמר ב-details.raw.light
+// עוצמת אור מצב״ד: בכל הפעלה, בכל החברות והמיקומים. ליד שדה היח״ד, ואיפה שלא שואלים יח״ד (עורף, RIMON) – לבד. ספרות, נקודה עשרונית ומינוס בלבד. נשמר ב-details.raw.light
 const LIGHT_LBL = 'עוצמת אור מצב״ד';
 const lightFix = v => { v = String(v || '').replace(/[−–—־]/g, '-').replace(/,/g, '.').replace(/[^\d.-]/g, ''); v = (v[0] === '-' ? '-' : '') + v.replace(/-/g, ''); const k = v.indexOf('.'); return k < 0 ? v : v.slice(0, k + 1) + v.slice(k + 1).replace(/\./g, ''); };
 const LIGHT = show => f('light', 'num', LIGHT_LBL, { dec: 1, pair: 1, grp: 'both', ph: '-19.5', show, chk: v => /^-?\d+(\.\d+)?$/.test(v) ? '' : 'נא להזין מספר תקין, למשל \u200e-19.5: ' + LIGHT_LBL });
@@ -1614,9 +1614,9 @@ const CAB = () => cabModeOk() && S.cabMode !== 'התקנת ארונית' ? [
   ...(S.cabMode === 'פתיחת ארונית' ? [{ title: 'תמונות – פתיחת ארונית', extraLbl: 'תמונה חופשית (לא חובה)', fields: PHG('cop', CAB_OPEN_PH) }, NOTES] : [])
 ] : CAB_INST();
 const CAB_INST = () => [
-  { title: 'פרטי ארונית', fields: [...(cabModeOk() ? [CAB_MODE] : []), cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', unitsLbl, { digits: 1, pair: 1, grp: 'both', show: unitsOn }), LIGHT(unitsOn), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
+  { title: 'פרטי ארונית', fields: [...(cabModeOk() ? [CAB_MODE] : []), cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => R().cabLocNum && S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', unitsLbl, { digits: 1, pair: 1, grp: 'both', show: unitsOn }), LIGHT(() => S.wk === WK_ACT && !!(S.cl === 'חיצוני' ? S.ext : S.it)), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
   { title: 'היתוכים ומפצלים', fields: [f('fus', 'num', 'מספר היתוכים'), f('ns', 'count', 'כמות מפצלים'), f('spl', 'rows', 'מפצל', { n: 'ns', cols: [f('t', 'choice', 'סוג מפצל', { o: [...SP, 'Pigtail'] })] })] },
-  { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' }), f('units', 'num', unitsLbl, { digits: 1, pair: 1, grp: 'both', show: unitsActOn }), LIGHT(() => unitsActOn() && S.act === 'כולל הפעלה')] },
+  { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' }), f('units', 'num', unitsLbl, { digits: 1, pair: 1, grp: 'both', show: unitsActOn }), LIGHT(() => S.wk !== WK_ACT && S.act === 'כולל הפעלה')] },
   { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה'), PPC_BLD] },
   NOTES
 ];
