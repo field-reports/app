@@ -388,6 +388,10 @@ button, input, textarea, select {
 .fld2:last-child { margin-bottom: 2px; }
 .fld2 > .field-group { margin-bottom: 0; min-width: 0; }
 .fld2 input { min-width: 0; width: 100%; }
+.lw { margin: -8px 0 20px; padding: 10px 12px; border-radius: 12px; background: #fff7ed; color: #9a3412; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.lw:empty { display: none; }
+.lw:last-child { margin: 12px 0 2px; }
+.dark .lw, html.dark .lw { background: #431407; color: #fdba74; }
 
 .lb {
   display: flex;
@@ -1205,7 +1209,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2027.01.01-5';
+const APP_VER = '2027.01.01-6';
 const IS_TEST = /test\.html$/.test(location.pathname);   // 17.12: קובץ אחד לשתי הגרסאות – הרגילה (index.html) ושל הניסיון (test.html, רק אבי)
 const WK_SRC = IS_TEST ? 'test' : 'live';                   // כל עבודה שמורה מסומנת לפי האפליקציה שיצרה אותה – כל אפליקציה שולחת ומציגה רק את שלה
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
@@ -1601,7 +1605,9 @@ const unitsActOn = () => S.wk !== WK_ACT && !!S.act && (isPPC() || (S.co === 'HO
 // עוצמת אור מצב״ד: בכל הפעלה, בכל החברות והמיקומים. ליד שדה היח״ד, ואיפה שלא שואלים יח״ד (עורף, RIMON) – לבד. ספרות, נקודה עשרונית ומינוס בלבד. נשמר ב-details.raw.light
 const LIGHT_LBL = 'עוצמת אור מצב״ד';
 const lightFix = v => { v = String(v || '').replace(/[−–—־]/g, '-').replace(/,/g, '.').replace(/[^\d.-]/g, ''); v = (v[0] === '-' ? '-' : '') + v.replace(/-/g, ''); const k = v.indexOf('.'); return k < 0 ? v : v.slice(0, k + 1) + v.slice(k + 1).replace(/\./g, ''); };
-const LIGHT = show => f('light', 'num', LIGHT_LBL, { dec: 1, pair: 1, grp: 'both', ph: '-19.5', show, chk: v => /^-?\d+(\.\d+)?$/.test(v) ? '' : 'נא להזין מספר תקין, למשל \u200e-19.5: ' + LIGHT_LBL });
+const LIGHT = show => f('light', 'num', LIGHT_LBL, { dec: 1, pair: 1, grp: 'both', ph: '-19.5', show, chk: v => !/^-?\d+(\.\d+)?$/.test(v) ? 'נא להזין מספר תקין, למשל \u200e-19.5: ' + LIGHT_LBL : v[0] !== '-' ? 'חסר מינוס לפני המספר: ' + LIGHT_LBL : '' });
+// מספר חריג – אזהרה בלבד, לא חוסם: העוצמה מושפעת מהמרחק מהאתר ומה-SFP. ב-HOT הטווח הוא 17- עד 23-, ובשאר החברות רק מספר שנראה כמו טעות הקלדה
+const lightWarn = () => { const v = String(S.light || ''), n = parseFloat(v), [hi, lo] = S.co === 'HOT' ? [-17, -23] : [-8, -35]; return /^-\d+(\.\d+)?$/.test(v) && (n > hi || n < lo) ? 'מספר חריג. בדוק שלא טעית בהקלדה. אם זה מה שהצב״ד מראה, אפשר להמשיך' : ''; };
 const unitsOn = () => S.wk === WK_ACT && (isPPC() || (['HOT', 'IBC'].includes(S.co) && unitsLoc()));
 const PPC_BLD = { ...f('ph:ppc:bld', 'photo', 'צילום בניין', { show: isPPC }), grp: 'both' };
 // 10.12 HOT הקמות ארונית: בחירה בין התקנת ארונית (כל מה שהיה) לפתיחת ארונית (מספר, סיבה ו-3 תמונות חובה + תמונה חופשית)
@@ -2223,6 +2229,7 @@ function fld(x, o) {
       ...(x.t === 'num' ? (x.dec ? { inputmode: 'text', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet || x.lets ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
     });
     ip.value = o[x.k] || '';
+    if (x.dec) { ip.dataset.dec = '1'; ip.addEventListener('blur', () => { const w = document.querySelector('.lw'); if (w) w.textContent = lightWarn(); }); ip.addEventListener('input', () => { const w = document.querySelector('.lw'); if (w && !lightWarn()) w.textContent = ''; }); }
     if (x.maxLen) ip.maxLength = x.maxLen;   // 16.12 (תחזוקת HOT – פתרון חופשי עד 50 תווים)
     if (x.lock) { ip.readOnly = true; ip.dir = 'ltr'; ip.style.textAlign = 'right'; }
     if (x.ro) { const cn = (getSess() || {}).contractor || ''; ip.value = cn; o[x.k] = cn; ip.readOnly = true; ip.setAttribute('aria-readonly', 'true'); ip.className = 'ro-fld'; }
@@ -2290,7 +2297,9 @@ function fld(x, o) {
 }
 
 // שני שדות צמודים עם pair מוצגים זה לצד זה
-function pairUp(a) { const o = []; for (let k = 0; k < a.length; k++) { if (a[k].pair && a[k + 1] && a[k + 1].pair) { o.push(h('div', { cls: 'fld2' }, fld(a[k], S), fld(a[k + 1], S))); k++; } else o.push(fld(a[k], S)); } return o; }
+function pairUp(a) { const o = []; for (let k = 0; k < a.length; k++) { if (a[k].pair && a[k + 1] && a[k + 1].pair) { o.push(h('div', { cls: 'fld2' }, fld(a[k], S), fld(a[k + 1], S))); k++; } else o.push(fld(a[k], S)); }
+  if (a.some(x => x.dec)) { const w = h('div', { cls: 'lw', role: 'status' }, lightWarn()), at = a.findIndex(x => x.dec), el = o.find(e => e.querySelector('[data-dec]')); if (at >= 0 && el) o.splice(o.indexOf(el) + 1, 0, w); }
+  return o; }
 function lines(stateObj = S) {
   const out = [], ph = [], raw = { v: 2 };   // raw = מה שנבחר בשדות הגלויים בלבד (בלי תמונות) – נשלח לאתר לחישוב החיוב
   const origS = { ...S };
@@ -2591,7 +2600,7 @@ window.I18N_RU = {
   // ארונית
   'מספר ארונית': 'Номер шкафа', 'מיקום ארונית': 'Расположение шкафа', 'חיצוני': 'Наружный', 'פנימי': 'Внутренний',
   'מיקום חיצוני': 'Наружное расположение', 'חזית': 'Фасад', 'עורף': 'Тыл здания', 'סוג מיקום': 'Тип места',
-  'כמות יח״ד': 'Кол-во квартир', 'כמות יח״ד שהארונית משחררת': 'Кол-во квартир от шкафа', 'כמות יחידות דיור בבניין': 'Кол-во квартир в доме', 'עוצמת אור מצב״ד': 'Сигнал с ONT (dBm)', 'קומה': 'Этаж', 'קומה של ארון ראשי': 'Этаж главного шкафа',
+  'כמות יח״ד': 'Кол-во квартир', 'כמות יח״ד שהארונית משחררת': 'Кол-во квартир от шкафа', 'כמות יחידות דיור בבניין': 'Кол-во квартир в доме', 'עוצמת אור מצב״ד': 'Сигнал с ONT (dBm)', 'חסר מינוס לפני המספר:': 'Не хватает минуса перед числом:', 'נא להזין מספר תקין, למשל': 'Введите правильное число, например', 'מספר חריג. בדוק שלא טעית בהקלדה. אם זה מה שהצב״ד מראה, אפשר להמשיך': 'Необычное значение. Проверьте, нет ли опечатки. Если это показывает ONT, можно продолжать', 'קומה': 'Этаж', 'קומה של ארון ראשי': 'Этаж главного шкафа',
   'מספר היתוכים': 'Кол-во сварок', 'כמות מפצלים': 'Кол-во сплиттеров', 'מפצל': 'Сплиттер', 'סוג מפצל': 'Тип сплиттера',
   'כולל הפעלה': 'С активацией', 'לא כולל הפעלה': 'Без активации', 'כולל': 'Включая', 'לא כולל': 'Не включая',
   // פנל
